@@ -17,4 +17,11 @@ public sealed record PeerAccessResult(
     int EntryCount,
     IReadOnlyList<string> PeersWithoutKey,
     IReadOnlyList<string> PeersWaitingForCounterpart,
-    string Message);
+    string Message)
+{
+    /// <summary>
+    /// Gets the number of lines of nodes that no longer have access: taken out of the file when it was written, or still
+    /// to be taken out when administrator rights are needed (then the number is not known and is at least 1).
+    /// </summary>
+    public int RevokedCount { get; init; }
+}

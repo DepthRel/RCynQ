@@ -153,6 +153,11 @@ public sealed class EnrollmentChannel : IEnrollmentChannel
 
             var payload = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request, _json)));
             var result = await _ssh.ExecuteWithKeyAsync(route.Target!, route.Jumps, keyFile, payload, cancellationToken);
+            if (IsForwardOnlyLogin(result))
+            {
+                throw new SyncBridgeException(_localizer.Format("Join.InvitationKeyNotTaken", route.Endpoint.Peer.Id.Value));
+            }
+
             if (result.ExitCode != 0)
             {
                 throw new SyncBridgeException(_localizer.Format("Join.SshRefused", route.Endpoint.Peer.Id.Value, result.StandardError.Trim()));
@@ -172,6 +177,20 @@ public sealed class EnrollmentChannel : IEnrollmentChannel
             }
         }
     }
+
+    /// <summary>
+    /// Recognizes a login that ran the forced <c>exit 1</c> of a forward-only line instead of the enrollment command.
+    /// </summary>
+    /// <param name="result">The result of the connection.</param>
+    /// <returns><see langword="true"/> when the command ended with 1 and said nothing.</returns>
+    /// <remarks>
+    /// The key of this node is offered after the one-time key. When the SSH server does not take the one-time key (its
+    /// line was never written, or it expired) but still knows this node, it lets the node in with its own key, whose line
+    /// only forwards and runs <c>exit 1</c>. The enrollment command always prints an answer or an error, ssh itself ends
+    /// with 255, so silence and 1 can only be that line.
+    /// </remarks>
+    private static bool IsForwardOnlyLogin(SshResult result)
+        => result.ExitCode == 1 && string.IsNullOrWhiteSpace(result.StandardOutput) && string.IsNullOrWhiteSpace(result.StandardError);
 
     /// <summary>
     /// Reads the answer of the node.

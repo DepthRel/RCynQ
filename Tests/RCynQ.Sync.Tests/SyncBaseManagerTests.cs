@@ -389,6 +389,103 @@ public sealed class SyncBaseManagerTests : IDisposable
     }
 
     /// <summary>
+    /// Regression (a switch of the branch took a long time): a new commit rewrote the whole base, hundreds of megabytes,
+    /// and every file of it was read again. Only the files the commits differ in may change; the others keep their time
+    /// stamps, so their remembered digests stay valid.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task A_New_Commit_Rewrites_Only_The_Files_It_Changed()
+    {
+        if (!await GitAvailableAsync())
+        {
+            return;
+        }
+
+        SyncFixture.Write(_fixture.OriginWork, "gone/only.txt", "deleted later\n");
+        SyncFixture.Write(_fixture.OriginWork, "keep/c.txt", "untouched\n");
+        Directory.Delete(_fixture.OriginPaths.SyncBase, recursive: true);
+        await InitAsync(_fixture.OriginWork);
+        await EnsureAsync(_fixture.OriginNode);
+        var untouched = Path.Combine(_fixture.OriginPaths.SyncBase, "keep", "c.txt");
+        var longAgo = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(untouched, longAgo);
+
+        SyncFixture.Write(_fixture.OriginWork, "a.txt", "changed\n");
+        SyncFixture.Write(_fixture.OriginWork, "new/dir/d.txt", "added\n");
+        await RunAsync(_fixture.OriginWork, "rm", "--quiet", "--", "gone/only.txt");
+        await RunAsync(_fixture.OriginWork, "add", "-A");
+        await RunAsync(_fixture.OriginWork, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "second");
+        var status = await EnsureAsync(_fixture.OriginNode);
+
+        status.Commit.Should().Be(await FirstCommitAsync(_fixture.OriginWork));
+        SyncFixture.Read(_fixture.OriginPaths.SyncBase, "a.txt").Should().Be("changed\n");
+        SyncFixture.Read(_fixture.OriginPaths.SyncBase, "new/dir/d.txt").Should().Be("added\n");
+        Directory.Exists(Path.Combine(_fixture.OriginPaths.SyncBase, "gone")).Should().BeFalse("a fresh export has no empty folders");
+        File.GetLastWriteTimeUtc(untouched).Should().Be(longAgo, "a file the commits share is not written again");
+        (await MetadataAsync(_fixture.OriginNode)).Commit.Should().Be(status.Commit);
+    }
+
+    /// <summary>
+    /// Verifies that a file can take the place of a folder in place, and a folder the place of a file.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task A_File_And_A_Folder_Can_Swap_Places()
+    {
+        if (!await GitAvailableAsync())
+        {
+            return;
+        }
+
+        SyncFixture.Write(_fixture.OriginWork, "x/y.txt", "inside a folder\n");
+        SyncFixture.Write(_fixture.OriginWork, "f", "a file\n");
+        Directory.Delete(_fixture.OriginPaths.SyncBase, recursive: true);
+        await InitAsync(_fixture.OriginWork);
+        await EnsureAsync(_fixture.OriginNode);
+
+        await RunAsync(_fixture.OriginWork, "rm", "--quiet", "-r", "--", "x", "f");
+        SyncFixture.Write(_fixture.OriginWork, "x", "now a file\n");
+        SyncFixture.Write(_fixture.OriginWork, "f/inner.txt", "now a folder\n");
+        await RunAsync(_fixture.OriginWork, "add", "-A");
+        await RunAsync(_fixture.OriginWork, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "swap");
+        await EnsureAsync(_fixture.OriginNode);
+
+        SyncFixture.Read(_fixture.OriginPaths.SyncBase, "x").Should().Be("now a file\n");
+        SyncFixture.Read(_fixture.OriginPaths.SyncBase, "f/inner.txt").Should().Be("now a folder\n");
+        var snapshot = await _fixture.CreateTracker(_fixture.OriginNode).CaptureAsync();
+        snapshot.PendingChanges.Should().BeEmpty("the base is exactly the commit");
+    }
+
+    /// <summary>
+    /// Verifies that a commit that changes an attributes file exports the whole base again: the attributes may change how
+    /// files the commit did not touch are checked out.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task A_Changed_Attributes_File_Exports_The_Whole_Base()
+    {
+        if (!await GitAvailableAsync())
+        {
+            return;
+        }
+
+        Directory.Delete(_fixture.OriginPaths.SyncBase, recursive: true);
+        await InitAsync(_fixture.OriginWork);
+        await EnsureAsync(_fixture.OriginNode);
+        var untouched = Path.Combine(_fixture.OriginPaths.SyncBase, "b.txt");
+        var longAgo = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(untouched, longAgo);
+
+        SyncFixture.Write(_fixture.OriginWork, ".gitattributes", "*.txt text\n");
+        await CommitAsync(_fixture.OriginWork, ".gitattributes");
+        await EnsureAsync(_fixture.OriginNode);
+
+        File.GetLastWriteTimeUtc(untouched).Should().NotBe(longAgo, "every file is checked out again under the new attributes");
+        SyncFixture.Read(_fixture.OriginPaths.SyncBase, "b.txt").Should().Be("keep\n");
+    }
+
+    /// <summary>
     /// Verifies that rebuilding the base of a Git repository starts again from the commit and forgets what was exchanged, and that
     /// it needs a commit to build from.
     /// </summary>

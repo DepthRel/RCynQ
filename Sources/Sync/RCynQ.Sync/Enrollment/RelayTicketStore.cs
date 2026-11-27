@@ -41,6 +41,19 @@ public sealed class RelayTicketStore
     }
 
     /// <summary>
+    /// Forgets the ticket of a Relay, as when the Relay itself is forgotten.
+    /// </summary>
+    /// <param name="relayId">The identifier of the Relay.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>A task representing the operation.</returns>
+    public Task DeleteAsync(string relayId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(relayId);
+
+        return _secrets.DeleteAsync(SECRET_PREFIX + relayId, cancellationToken);
+    }
+
+    /// <summary>
     /// Finds the ticket of a Relay that has not expired.
     /// </summary>
     /// <param name="relayId">The identifier of the Relay.</param>

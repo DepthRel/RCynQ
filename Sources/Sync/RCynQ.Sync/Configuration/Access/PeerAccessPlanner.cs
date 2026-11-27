@@ -16,10 +16,25 @@ namespace RCynQ.Sync.Configuration.Access;
 /// servers of the Workstation peers. Either key may also forward to the SSH servers of the neighbouring Relays, which is
 /// how a chain passes more than one Relay. A neighbour known at several addresses is allowed at each of them.</item>
 /// </list>
-/// Every line is restricted: no shell, no terminal, no agent or X11 forwarding.
+/// Every line is restricted: no shell, no terminal, no agent or X11 forwarding. Only a neighbour a link of the node leads
+/// to counts: a neighbour whose link was removed neither connects nor is a target of a forward.
 /// </remarks>
 public static class PeerAccessPlanner
 {
+    /// <summary>
+    /// Tells whether a neighbour of a role connects to a node of a role at all.
+    /// </summary>
+    /// <param name="localRole">The role of the local node.</param>
+    /// <param name="peerRole">The role of the neighbour.</param>
+    /// <returns><see langword="true"/> when the neighbour gets a line once it is allowed.</returns>
+    public static bool Connects(NodeRole localRole, NodeRole peerRole) => localRole switch
+    {
+        NodeRole.Origin => peerRole == NodeRole.Workstation,
+        NodeRole.Workstation => peerRole == NodeRole.Origin,
+        NodeRole.Relay => peerRole is NodeRole.Workstation or NodeRole.Origin,
+        _ => false
+    };
+
     /// <summary>
     /// Builds the lines for the neighbours.
     /// </summary>
@@ -27,14 +42,21 @@ public static class PeerAccessPlanner
     /// <param name="listenPort">The port of the local RCynQ endpoint.</param>
     /// <param name="peers">The imported neighbours.</param>
     /// <param name="links">
-    /// The links of the node, whose routes name the other addresses a neighbour is reachable at; <see langword="null"/>
-    /// when every neighbour has the one address of its description.
+    /// The links of the node: only the neighbours they lead to count, and their routes name the other addresses a
+    /// neighbour is reachable at. <see langword="null"/> when every neighbour counts with the one address of its description.
     /// </param>
     /// <returns>The plan.</returns>
     public static PeerAccessPlan Plan(NodeConfig node, int listenPort, IReadOnlyList<PeerDescriptor> peers, IReadOnlyList<ChainLinkConfig>? links = null)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(peers);
+
+        if (links is not null)
+        {
+            var linked = links.Select(link => link.Peer.Id).ToHashSet();
+            peers = peers.Where(peer => linked.Contains(peer.Id)).ToArray();
+        }
+
         links ??= Array.Empty<ChainLinkConfig>();
 
         var entries = new List<PlannedAccess>();
@@ -47,13 +69,10 @@ public static class PeerAccessPlanner
             IReadOnlyList<string> targets;
             switch (node.Role)
             {
-                case NodeRole.Origin when peer.Role == NodeRole.Workstation:
+                case NodeRole.Origin or NodeRole.Workstation when Connects(node.Role, peer.Role):
                     targets = new[] { endpoint };
                     break;
-                case NodeRole.Workstation when peer.Role == NodeRole.Origin:
-                    targets = new[] { endpoint };
-                    break;
-                case NodeRole.Relay when peer.Role is NodeRole.Workstation or NodeRole.Origin:
+                case NodeRole.Relay when Connects(node.Role, peer.Role):
                     var opposite = peer.Role == NodeRole.Workstation ? NodeRole.Origin : NodeRole.Workstation;
                     // The opposite endpoint is reached on its SSH server, or on its own TLS port when it runs none. The
                     // way to it may lead through one more Relay, whose SSH server is then the next stop. Every address

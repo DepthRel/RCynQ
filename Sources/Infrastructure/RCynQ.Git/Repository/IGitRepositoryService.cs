@@ -246,6 +246,20 @@ public interface IGitRepositoryService
     Task ExportTreeAsync(string directory, string treeish, string destinationDirectory, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Exports some files tracked at a commit-ish into a plain directory, written exactly as <see cref="ExportTreeAsync"/>
+    /// writes them; the paths the commit-ish does not have are left out.
+    /// </summary>
+    /// <param name="directory">The repository the commit-ish is resolved in.</param>
+    /// <param name="treeish">The commit, tag or ref to export from.</param>
+    /// <param name="destinationDirectory">The directory to extract into; created if it does not exist.</param>
+    /// <param name="paths">The relative paths of the files, with <c>/</c> as the separator; taken literally, not as patterns.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The paths of <paramref name="paths"/> the commit-ish has, each of them now written below the directory.</returns>
+    /// <exception cref="ArgumentException"><paramref name="treeish"/> is unsafe.</exception>
+    /// <exception cref="GitExecutionException">git reported an error.</exception>
+    Task<IReadOnlyList<string>> ExportPathsAsync(string directory, string treeish, string destinationDirectory, IReadOnlyCollection<string> paths, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Resolves a commit-ish to the full object name of the commit it points at.
     /// </summary>
     /// <param name="directory">The repository the commit-ish is resolved in.</param>

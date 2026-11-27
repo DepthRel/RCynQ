@@ -559,19 +559,114 @@ public sealed partial class GitRepositoryService : IGitRepositoryService
         Guard.NotBlank(destinationDirectory, nameof(destinationDirectory));
 
         Directory.CreateDirectory(destinationDirectory);
+        var prefix = ExportPrefix(destinationDirectory);
+        await WithPrivateIndexAsync(directory, treeish, async environment =>
+        {
+            var checkout = await _git.RunInWorkingTreeAsync(new[] { "checkout-index", "--all", "--force", "--prefix=" + prefix }, directory, environment, cancellationToken);
+            EnsureSuccess(checkout, "git checkout-index");
+        }, cancellationToken);
+    }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> ExportPathsAsync(string directory, string treeish, string destinationDirectory, IReadOnlyCollection<string> paths, CancellationToken cancellationToken = default)
+    {
+        Guard.NotBlank(directory, nameof(directory));
+        ValidateTreeish(treeish);
+        Guard.NotBlank(destinationDirectory, nameof(destinationDirectory));
+        ArgumentNullException.ThrowIfNull(paths);
+
+        Directory.CreateDirectory(destinationDirectory);
+        if (paths.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        // Only the files the commit has can be checked out; listing the whole tree is cheap next to writing it.
+        var listed = await _git.RunAsync(new[] { "ls-tree", "-r", "-z", "--full-tree", "--name-only", treeish }, directory, cancellationToken: cancellationToken);
+        EnsureSuccess(listed, "git ls-tree");
+        var wanted = paths.ToHashSet(StringComparer.Ordinal);
+        var present = listed.StandardOutput
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Where(wanted.Contains)
+            .ToArray();
+        if (present.Length == 0)
+        {
+            return present;
+        }
+
+        var prefix = ExportPrefix(destinationDirectory);
+        await WithPrivateIndexAsync(directory, treeish, async environment =>
+        {
+            // checkout-index takes file names, not patterns; they are passed in parts that keep each command line short.
+            foreach (var batch in Batches(present))
+            {
+                var arguments = new[] { "checkout-index", "--force", "--prefix=" + prefix, "--" }.Concat(batch).ToArray();
+                var checkout = await _git.RunInWorkingTreeAsync(arguments, directory, environment, cancellationToken);
+                EnsureSuccess(checkout, "git checkout-index");
+            }
+        }, cancellationToken);
+        return present;
+    }
+
+    /// <summary>
+    /// Builds the <c>--prefix</c> of <c>checkout-index</c> that writes into a directory.
+    /// </summary>
+    /// <param name="destinationDirectory">The directory.</param>
+    /// <returns>The absolute path with <c>/</c> separators and a trailing <c>/</c>.</returns>
+    private static string ExportPrefix(string destinationDirectory)
+        => Path.GetFullPath(destinationDirectory).Replace('\\', '/').TrimEnd('/') + "/";
+
+    /// <summary>
+    /// Splits paths into groups whose command line stays well below the limit of every operating system.
+    /// </summary>
+    /// <param name="paths">The paths.</param>
+    /// <returns>The groups, in order.</returns>
+    private static IEnumerable<IReadOnlyList<string>> Batches(IReadOnlyList<string> paths)
+    {
+        const int MAX_BATCH_CHARACTERS = 8000;
+
+        var batch = new List<string>();
+        var length = 0;
+        foreach (var path in paths)
+        {
+            if (batch.Count > 0 && length + path.Length + 3 > MAX_BATCH_CHARACTERS)
+            {
+                yield return batch;
+                batch = new List<string>();
+                length = 0;
+            }
+
+            batch.Add(path);
+            length += path.Length + 3;
+        }
+
+        if (batch.Count > 0)
+        {
+            yield return batch;
+        }
+    }
+
+    /// <summary>
+    /// Runs commands against a private index filled with a commit-ish, and deletes the index afterwards.
+    /// </summary>
+    /// <param name="directory">The repository.</param>
+    /// <param name="treeish">The commit-ish the index is filled with.</param>
+    /// <param name="work">The commands; they get the environment that points Git at the private index.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>A task that completes when the commands are done.</returns>
+    /// <exception cref="GitExecutionException">git reported an error.</exception>
+    private async Task WithPrivateIndexAsync(string directory, string treeish, Func<IReadOnlyDictionary<string, string>, Task> work, CancellationToken cancellationToken)
+    {
         // A private index filled with the commit and checked out under a prefix gives exactly the files a checkout of that commit
         // writes: the same line endings, filters and attributes as the user's working tree. (git archive does not: it ignores the
         // line-ending settings RCynQ overrides and honours export-ignore / export-subst, which a checkout does not.)
         var indexPath = Path.Combine(Path.GetTempPath(), $"rcynq-export-{Guid.NewGuid():N}.index");
         var environment = new Dictionary<string, string> { ["GIT_INDEX_FILE"] = indexPath };
-        var prefix = Path.GetFullPath(destinationDirectory).Replace('\\', '/').TrimEnd('/') + "/";
         try
         {
             var read = await _git.RunInWorkingTreeAsync(new[] { "read-tree", treeish }, directory, environment, cancellationToken);
             EnsureSuccess(read, "git read-tree");
-            var checkout = await _git.RunInWorkingTreeAsync(new[] { "checkout-index", "--all", "--force", "--prefix=" + prefix }, directory, environment, cancellationToken);
-            EnsureSuccess(checkout, "git checkout-index");
+            await work(environment);
         }
         finally
         {

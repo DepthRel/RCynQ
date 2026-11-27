@@ -23,8 +23,9 @@ namespace RCynQ.Sync.SyncBase;
 /// </para>
 /// <para>
 /// For a Git working tree the base is built automatically: it is exported from the commit both nodes have
-/// (<see cref="IGitSyncBaseLocator"/>), and exported again whenever that commit changes, for example after a Pull on Workstation or a
-/// commit on Origin. Files exchanged with the peer since the last export are carried over into the new export (each remembered with a hash of what the peer has, and only while the base still matches it), unless the new commit
+/// (<see cref="IGitSyncBaseLocator"/>), and brought to the new commit whenever that commit changes, for example after a Pull on
+/// Workstation, a commit on Origin or a switch of the branch: in place, only the files the two commits differ in, unless the move
+/// needs a full export again. Files exchanged with the peer since the last export are carried over into the new export (each remembered with a hash of what the peer has, and only while the base still matches it), unless the new commit
 /// already has them or, on Workstation, the new commit changed them (the commit is then the newer word on what Origin has).
 /// Nothing has to be done by hand, and no working trees have to be made identical first.
 /// </para>
@@ -459,6 +460,19 @@ public sealed class SyncBaseManager
     /// <exception cref="SyncBridgeException">The export failed.</exception>
     private async Task ExportAsync(GitSyncBaseTarget target, SyncBaseMetadata? previous, bool baseExists, CancellationToken cancellationToken)
     {
+        if (baseExists && previous is { Mode: SyncBaseMode.Git, Format: SyncBaseMetadata.CURRENT_FORMAT, Commit: not null })
+        {
+            switch (await UpdateInPlaceAsync(target, previous, cancellationToken))
+            {
+                case InPlaceOutcome.Updated:
+                    return;
+                case InPlaceOutcome.Damaged:
+                    // The base was partly changed: nothing it holds says what the peer has any more.
+                    previous = null;
+                    break;
+            }
+        }
+
         var workdir = _paths.Workdir;
         var exchanged = new Dictionary<string, string?>(StringComparer.Ordinal);
         await ReplaceAsync(async staging =>
@@ -480,6 +494,188 @@ public sealed class SyncBaseManager
         });
 
         await _metadata.WriteAsync(new SyncBaseMetadata(SyncBaseMode.Git, target.Branch, target.Commit, exchanged, SyncBaseMetadata.CURRENT_FORMAT), cancellationToken);
+    }
+
+    /// <summary>
+    /// Brings the base from the commit it was exported from to a new one by rewriting only the files the two commits
+    /// differ in and the files exchanged with the peer: the result is what a full export with the same carry-over gives,
+    /// while the files nobody touched keep their bytes, their time stamps and so their remembered digests.
+    /// </summary>
+    /// <param name="target">The new commit.</param>
+    /// <param name="previous">The metadata of the current base, exported from a commit.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>How it ended; unless it is <see cref="InPlaceOutcome.Updated"/>, a full export has to follow.</returns>
+    /// <remarks>
+    /// The metadata is made to match no commit before the first file changes, so a process killed halfway leaves a base
+    /// the next look exports again from scratch instead of trusting it.
+    /// </remarks>
+    private async Task<InPlaceOutcome> UpdateInPlaceAsync(GitSyncBaseTarget target, SyncBaseMetadata previous, CancellationToken cancellationToken)
+    {
+        const int MAX_IN_PLACE_PATHS = 20_000;
+
+        var workdir = _paths.Workdir;
+        IReadOnlyList<GitPathChange> changes;
+        try
+        {
+            changes = previous.Commit == target.Commit
+                ? Array.Empty<GitPathChange>()
+                : await _git.GetChangedPathsAsync(workdir, previous.Commit!, target.Commit!, cancellationToken);
+        }
+        catch (Exception ex) when (ex is GitExecutionException or ArgumentException)
+        {
+            // The previous commit is gone: only a full export knows what the new one holds.
+            return InPlaceOutcome.NotPossible;
+        }
+
+        // A changed attributes file may change how files it did not touch are checked out.
+        if (changes.Any(change => Path.GetFileName(change.Path) == ".gitattributes"))
+        {
+            return InPlaceOutcome.NotPossible;
+        }
+
+        var refresh = new HashSet<string>(changes.Select(change => change.Path), StringComparer.Ordinal);
+        refresh.UnionWith(previous.Exchanged.Keys);
+        if (refresh.Count > MAX_IN_PLACE_PATHS || !refresh.All(IsSafeBasePath))
+        {
+            return InPlaceOutcome.NotPossible;
+        }
+
+        var staging = _paths.SyncBase + STAGING_SUFFIX + Guid.NewGuid().ToString("N");
+        try
+        {
+            var present = await _git.ExportPathsAsync(workdir, target.Commit!, staging, refresh, cancellationToken);
+            if (present.Any(path => Directory.Exists(_pathUtility.ResolveWithinRoot(staging, path))))
+            {
+                // A submodule: its folder is not a file that can be moved into place.
+                return InPlaceOutcome.NotPossible;
+            }
+
+            await _metadata.WriteAsync(new SyncBaseMetadata(SyncBaseMode.Git, previous.Branch, null, new Dictionary<string, string?>(), SyncBaseMetadata.CURRENT_FORMAT), cancellationToken);
+            try
+            {
+                var exchanged = new Dictionary<string, string?>(StringComparer.Ordinal);
+                foreach (var (path, recorded) in await CarryCandidatesAsync(target, previous, cancellationToken))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (await CarryAsync(path, recorded, staging, cancellationToken))
+                    {
+                        exchanged[path] = recorded;
+                    }
+                }
+
+                if (!MoveIntoBase(staging, refresh))
+                {
+                    return InPlaceOutcome.Damaged;
+                }
+
+                await _metadata.WriteAsync(new SyncBaseMetadata(SyncBaseMode.Git, target.Branch, target.Commit, exchanged, SyncBaseMetadata.CURRENT_FORMAT), cancellationToken);
+                return InPlaceOutcome.Updated;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return InPlaceOutcome.Damaged;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or GitExecutionException)
+        {
+            // Nothing of the base was touched yet: the full export reports what is wrong, if anything still is.
+            return InPlaceOutcome.NotPossible;
+        }
+        finally
+        {
+            DeleteQuietly(staging);
+        }
+    }
+
+    /// <summary>
+    /// Checks that a path of the base can be written: it stays inside the base.
+    /// </summary>
+    /// <param name="path">The relative path, from Git or from the metadata on disk.</param>
+    /// <returns><see langword="true"/> for a safe path.</returns>
+    private bool IsSafeBasePath(string path)
+    {
+        try
+        {
+            _pathUtility.ResolveWithinRoot(_paths.SyncBase, path);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Makes the files of the base at the given paths what the staging directory holds: a file there replaces the one of
+    /// the base, a missing one removes it. Removals go first, so a file can take the place of a folder and back.
+    /// </summary>
+    /// <param name="staging">The staging directory with the new files.</param>
+    /// <param name="paths">The relative paths to bring over.</param>
+    /// <returns><see langword="false"/> when a folder stands where a file has to go; the base is then partly changed.</returns>
+    /// <exception cref="IOException">A file could not be moved or deleted.</exception>
+    private bool MoveIntoBase(string staging, IReadOnlyCollection<string> paths)
+    {
+        var root = _paths.SyncBase;
+        var incoming = new List<(string From, string To)>();
+        foreach (var path in paths.OrderBy(path => path, StringComparer.Ordinal))
+        {
+            var from = _pathUtility.ResolveWithinRoot(staging, path);
+            var to = _pathUtility.ResolveWithinRoot(root, path);
+            if (File.Exists(from) || new FileInfo(from).LinkTarget is not null)
+            {
+                incoming.Add((from, to));
+                continue;
+            }
+
+            if (File.Exists(to) || new FileInfo(to).LinkTarget is not null)
+            {
+                File.Delete(to);
+                DeleteEmptyParents(to, root);
+            }
+        }
+
+        foreach (var (from, to) in incoming)
+        {
+            if (Directory.Exists(to) && new DirectoryInfo(to).LinkTarget is null)
+            {
+                return false;
+            }
+
+            if (File.Exists(to) || new FileInfo(to).LinkTarget is not null)
+            {
+                File.Delete(to);
+            }
+
+            var parent = Path.GetDirectoryName(to)!;
+            if (File.Exists(parent))
+            {
+                return false;
+            }
+
+            Directory.CreateDirectory(parent);
+            File.Move(from, to);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Removes the folders a deleted file leaves empty, up to the root of the base, as a fresh export would not have them.
+    /// </summary>
+    /// <param name="file">The deleted file.</param>
+    /// <param name="root">The root of the base, which stays.</param>
+    private static void DeleteEmptyParents(string file, string root)
+    {
+        var rootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var directory = Path.GetDirectoryName(file);
+        while (directory is not null &&
+            directory.Length > rootPath.Length &&
+            Directory.Exists(directory) &&
+            !Directory.EnumerateFileSystemEntries(directory).Any())
+        {
+            Directory.Delete(directory);
+            directory = Path.GetDirectoryName(directory);
+        }
     }
 
     /// <summary>
@@ -764,6 +960,21 @@ public sealed class SyncBaseManager
         {
             return Array.Empty<string>();
         }
+    }
+
+    /// <summary>
+    /// How an update of the base in place ended.
+    /// </summary>
+    private enum InPlaceOutcome
+    {
+        /// <summary>The base holds the new commit.</summary>
+        Updated,
+
+        /// <summary>The base was not touched; a full export with the carry-over builds the new one.</summary>
+        NotPossible,
+
+        /// <summary>The base was partly changed; a full export without the carry-over has to replace it.</summary>
+        Damaged
     }
 
     /// <summary>

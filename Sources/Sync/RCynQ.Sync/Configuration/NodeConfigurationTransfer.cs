@@ -50,6 +50,9 @@ public sealed class NodeConfigurationTransfer
     /// <summary>The clock.</summary>
     private readonly TimeProvider _timeProvider;
 
+    /// <summary>Keeps the SSH key of a replaced node until its line is gone, or <see langword="null"/>.</summary>
+    private readonly Access.RevokedAccessStore? _revoked;
+
     /// <summary>
     /// The localizer of the messages.
     /// </summary>
@@ -69,6 +72,9 @@ public sealed class NodeConfigurationTransfer
     /// Returns the fingerprint of the node's TLS certificate for the export file, or <see langword="null"/> when the node uses its
     /// SSH server; <see langword="null"/> when no certificate is published.
     /// </param>
+    /// <param name="revoked">
+    /// Keeps the SSH key of a replaced node until its line leaves <c>authorized_keys</c>; <see langword="null"/> keeps none.
+    /// </param>
     public NodeConfigurationTransfer(
         ILocalizer localizer,
         NodeConfig node,
@@ -77,8 +83,10 @@ public sealed class NodeConfigurationTransfer
         IPeerRepository peers,
         IChainLinkRepository links,
         TimeProvider timeProvider,
-        Func<string?>? tlsFingerprint = null)
+        Func<string?>? tlsFingerprint = null,
+        Access.RevokedAccessStore? revoked = null)
     {
+        _revoked = revoked;
         _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
         _node = node;
         _options = options;
@@ -469,7 +477,15 @@ public sealed class NodeConfigurationTransfer
         await _peers.UpsertAsync(peer, cancellationToken);
         await _links.UpsertAsync(target.WithRoutes(routes).WithPeer(peer, remotePort), cancellationToken);
 
-        // Otherwise the SSH key of the replaced node would keep its access and its signing key would stay trusted.
+        // Otherwise the SSH key of the replaced node would keep its access and its signing key would stay trusted. The key
+        // is set aside first: the line written for it leaves authorized_keys at the next write of the file.
+        if (replaced.Id != peer.Id &&
+            _revoked is not null &&
+            await _peers.GetAsync(replaced.Id, cancellationToken) is { SshPublicKey: { Length: > 0 } replacedKey })
+        {
+            await _revoked.AddAsync(replaced.Id, replacedKey, cancellationToken);
+        }
+
         await _peers.DeleteUnlinkedAsync(replaced.Id, cancellationToken);
         return new ImportResult(peer.Id, peer.Role, false, target.Id, _localizer.Format("Transfer.Replaced", replaced.Id, peer.Id, target.Name));
     }

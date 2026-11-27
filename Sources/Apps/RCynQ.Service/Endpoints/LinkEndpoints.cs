@@ -97,21 +97,26 @@ public static class LinkEndpoints
     }
 
     /// <summary>
-    /// Handles <c>DELETE /links/{id}</c>: removes the link and stops its transport when this service started it.
+    /// Handles <c>DELETE /links/{id}</c>: removes the link, forgets its node when no other link leads to it, and stops its
+    /// transport when this service started it. The client then brings <c>authorized_keys</c> up to date, which may need
+    /// administrator rights.
     /// </summary>
     /// <param name="id">The link identifier.</param>
-    /// <param name="links">The link repository.</param>
+    /// <param name="removal">The removal of nodes.</param>
     /// <param name="manager">The link manager.</param>
     /// <param name="loggers">The logger factory.</param>
     /// <param name="localizer">The localizer that words the answer for the client.</param>
     /// <param name="cancellationToken">The request token.</param>
     /// <returns>204, or 404 when there is no such link.</returns>
-    private static async Task<IResult> DeleteAsync(Guid id, IChainLinkRepository links, ILinkManager manager, ILoggerFactory loggers, ILocalizer localizer, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteAsync(Guid id, NodeRemovalService removal, ILinkManager manager, ILoggerFactory loggers, ILocalizer localizer, CancellationToken cancellationToken)
     {
-        if (!await links.DeleteAsync(id, cancellationToken))
+        var removed = await removal.RemoveAsync(id, cancellationToken);
+        if (removed is null)
         {
             return Results.NotFound(new ErrorResponse(localizer.Format("Api.LinkNotFound", id)));
         }
+
+        loggers.CreateLogger(typeof(LinkEndpoints)).LogInformation("Link {LinkId} to {Role} {NodeId} removed.", id, removed.Role, removed.Id.Value);
 
         try
         {

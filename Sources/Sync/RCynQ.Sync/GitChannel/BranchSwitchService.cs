@@ -9,7 +9,6 @@ using RCynQ.Git.Repository;
 using RCynQ.Localization;
 using RCynQ.Sync.Locking;
 using RCynQ.Sync.Paths;
-using RCynQ.Sync.Services;
 using RCynQ.Sync.State;
 
 namespace RCynQ.Sync.GitChannel;
@@ -54,7 +53,7 @@ public sealed class BranchSwitchService
     /// <summary>The node data directories.</summary>
     private readonly IAppDataFactory _appData;
 
-    /// <summary>The state tracker refreshed after a switch, or <see langword="null"/>.</summary>
+    /// <summary>The state tracker asked to look at the working tree after a switch, or <see langword="null"/>.</summary>
     private readonly StateTracker? _tracker;
 
     /// <summary>The localizer of the messages.</summary>
@@ -71,7 +70,7 @@ public sealed class BranchSwitchService
     /// <param name="files">The patch files of the working tree.</param>
     /// <param name="workingTreeLock">The working tree lock.</param>
     /// <param name="appData">The node data directories.</param>
-    /// <param name="tracker">The state tracker refreshed after a switch; <see langword="null"/> refreshes nothing.</param>
+    /// <param name="tracker">The state tracker asked to look at the working tree after a switch; <see langword="null"/> refreshes nothing.</param>
     public BranchSwitchService(
         ILocalizer localizer,
         NodeConfig node,
@@ -182,7 +181,9 @@ public sealed class BranchSwitchService
 
         if (result.Outcome == BranchSwitchOutcome.Switched && _tracker is not null)
         {
-            await PatchOperations.RefreshQuietlyAsync(() => _tracker.RefreshAsync(CancellationToken.None));
+            // The look at the new branch brings the sync base to its commit, which can take long on a large tree: the
+            // switch itself is done, so the answer does not wait for it. The clients learn its end from its event.
+            _tracker.RequestCapture();
         }
 
         return result with { Branch = await _git.GetBranchInfoAsync(workdir, GitChannelService.REMOTE_NAME, cancellationToken) };

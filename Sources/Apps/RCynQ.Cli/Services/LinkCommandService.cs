@@ -4,6 +4,7 @@ using RCynQ.Core.Abstractions.Repositories;
 using RCynQ.Core.Config;
 using RCynQ.Localization;
 using RCynQ.Sync.Configuration;
+using RCynQ.Sync.Configuration.Access;
 
 namespace RCynQ.Cli.Services;
 
@@ -21,17 +22,27 @@ public sealed class LinkCommandService
     /// <summary>The localizer of the output.</summary>
     private readonly ILocalizer _localizer;
 
+    /// <summary>The removal of nodes.</summary>
+    private readonly NodeRemovalService _removal;
+
+    /// <summary>The writer of <c>authorized_keys</c>, brought up to date after a removal.</summary>
+    private readonly PeerAccessService _access;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="LinkCommandService"/> class.
     /// </summary>
     /// <param name="localizer">The localizer of the output.</param>
     /// <param name="links">The link repository.</param>
     /// <param name="store">The store that saves a typed link without erasing what is known about its peer.</param>
-    public LinkCommandService(ILocalizer localizer, IChainLinkRepository links, ConfiguredLinkStore store)
+    /// <param name="removal">The removal of nodes.</param>
+    /// <param name="access">The writer of <c>authorized_keys</c>, brought up to date after a removal.</param>
+    public LinkCommandService(ILocalizer localizer, IChainLinkRepository links, ConfiguredLinkStore store, NodeRemovalService removal, PeerAccessService access)
     {
         _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
         _links = links;
         _store = store;
+        _removal = removal ?? throw new ArgumentNullException(nameof(removal));
+        _access = access ?? throw new ArgumentNullException(nameof(access));
     }
 
     /// <summary>
@@ -88,17 +99,21 @@ public sealed class LinkCommandService
     }
 
     /// <summary>
-    /// Removes a link by identifier or name.
+    /// Removes a link by identifier or name, forgets its node when no other link leads to it, and takes the access of the
+    /// node out of <c>authorized_keys</c>.
     /// </summary>
     /// <param name="idOrName">The identifier or name.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>A summary.</returns>
     /// <exception cref="KeyNotFoundException">No link matches.</exception>
+    /// <exception cref="IOException">The file could not be written.</exception>
     public async Task<string> RemoveAsync(string idOrName, CancellationToken cancellationToken = default)
     {
         var link = await FindAsync(_links, idOrName, _localizer, cancellationToken);
-        await _links.DeleteAsync(link.Id, cancellationToken);
-        return _localizer.Format("Cli.Link.Removed", link.Name) + "\n";
+        await _removal.RemoveAsync(link.Id, cancellationToken);
+
+        var access = await _access.ApplyAsync(cancellationToken);
+        return _localizer.Format("Cli.Link.Removed", link.Name) + "\n" + access.Message + "\n";
     }
 
     /// <summary>

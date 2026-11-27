@@ -115,7 +115,9 @@ public sealed class PeerAccessTests : IDisposable
                 new LinkRoute(Guid.NewGuid(), "tcp", new SshEndpoint("user", "10.9.0.20", 2200))
             });
 
-        var plan = PeerAccessPlanner.Plan(relay, 18443, new[] { workstation, origin }, new[] { link });
+        var workstationLink = new ChainLinkConfig(Guid.NewGuid(), "workstation", TransportKind.Direct, workstation, 0, 22, 20);
+
+        var plan = PeerAccessPlanner.Plan(relay, 18443, new[] { workstation, origin }, new[] { link, workstationLink });
 
         plan.Entries.Single(entry => entry.Peer.Id == workstation.Id).Line.Should()
             .Contain("permitopen=\"192.168.10.20:22\"")

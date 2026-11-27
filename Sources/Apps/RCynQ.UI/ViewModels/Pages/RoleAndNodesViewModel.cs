@@ -615,6 +615,10 @@ public sealed partial class RoleAndNodesViewModel : PageViewModelBase
         var text = result.EntryCount == 0
             ? Localizer.Get("Roles.Access.None")
             : result.Applied ? Localizer.Format("Roles.Access.Allowed", result.EntryCount) : string.Empty;
+        if (result.Applied && result.RevokedCount > 0)
+        {
+            text += " " + Localizer.Format("Roles.Access.Revoked", result.RevokedCount);
+        }
         return (text + AccessNotes(result)).Trim();
     }
 
@@ -674,7 +678,9 @@ public sealed partial class RoleAndNodesViewModel : PageViewModelBase
 
         var confirmed = await _dialogs.ConfirmAsync(
             Localizer.Get("Roles.AllowAccess"),
-            Localizer.Format("Roles.Access.Confirm", result.EntryCount, result.FilePath));
+            result.EntryCount == 0
+                ? Localizer.Format("Roles.Access.ConfirmRevoke", result.FilePath)
+                : Localizer.Format("Roles.Access.Confirm", result.EntryCount, result.FilePath));
         if (!confirmed)
         {
             InfoMessage = lead + Localizer.Get("Roles.Access.Declined");
@@ -733,6 +739,9 @@ public sealed partial class RoleAndNodesViewModel : PageViewModelBase
         {
             Nodes.Remove(node);
             NotifyDataChanged();
+
+            // The removed node loses its access to this computer, and on a Relay the others lose the way to it.
+            await AllowAccessCoreAsync(Localizer.Format("Roles.NodeRemoved", node.Name));
         }
     }
 

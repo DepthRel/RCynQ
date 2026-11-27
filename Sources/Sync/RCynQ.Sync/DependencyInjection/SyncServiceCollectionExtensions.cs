@@ -114,7 +114,9 @@ public static class SyncServiceCollectionExtensions
         services.TryAddSingleton<Configuration.ConfiguredLinkStore>();
         services.TryAddSingleton<INetworkInterfaceSource, SystemNetworkInterfaceSource>();
         services.TryAddSingleton<INodeEnvironmentProbe, NodeEnvironmentProbe>();
+        services.TryAddSingleton<Configuration.Access.RevokedAccessStore>();
         services.TryAddSingleton<Configuration.Access.PeerAccessService>();
+        services.TryAddSingleton<Configuration.NodeRemovalService>();
 
         // Invitations and enrollment; the host names the command the SSH server runs (IEnrollmentCommandSource).
         services.TryAddSingleton<Enrollment.LocalCardBuilder>();

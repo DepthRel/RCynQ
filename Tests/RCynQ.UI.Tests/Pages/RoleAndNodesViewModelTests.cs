@@ -91,7 +91,8 @@ public sealed class RoleAndNodesViewModelTests
     }
 
     /// <summary>
-    /// Verifies that removal requires confirmation.
+    /// Verifies that removal requires confirmation, and that the access of the removed node is taken out of the SSH server
+    /// settings right after it.
     /// </summary>
     /// <returns>A task representing the test.</returns>
     [Fact]
@@ -100,8 +101,11 @@ public sealed class RoleAndNodesViewModelTests
         var link = TestData.Link("relay", "relay-1", NodeRole.Relay, "203.0.113.4");
         _api.GetConfigAsync(Arg.Any<CancellationToken>()).Returns(TestData.Config(NodeRole.Workstation));
         _api.GetLinksAsync(Arg.Any<CancellationToken>()).Returns(new[] { link });
+        _api.AllowPeerAccessAsync(Arg.Any<CancellationToken>())
+            .Returns(new PeerAccessResult(true, false, "/home/user/.ssh/authorized_keys", 0, Array.Empty<string>(), Array.Empty<string>(), "done") { RevokedCount = 1 });
         var page = new RoleAndNodesViewModel(TestTexts.Russian, _api, _dialogs);
         await page.RefreshAsync();
+        var name = page.Nodes.Single().Name;
 
         _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
         await page.RemoveNodeCommand.ExecuteAsync(page.Nodes.Single());
@@ -110,7 +114,10 @@ public sealed class RoleAndNodesViewModelTests
         _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
         await page.RemoveNodeCommand.ExecuteAsync(page.Nodes.Single());
         await _api.Received(1).DeleteLinkAsync(link.Id, Arg.Any<CancellationToken>());
+        await _api.Received(1).AllowPeerAccessAsync(Arg.Any<CancellationToken>());
         page.HasNoNodes.Should().BeTrue();
+        page.InfoMessage.Should().StartWith(TestTexts.Russian.Format("Roles.NodeRemoved", name))
+            .And.Contain(TestTexts.Russian.Format("Roles.Access.Revoked", 1));
     }
 
     /// <summary>
