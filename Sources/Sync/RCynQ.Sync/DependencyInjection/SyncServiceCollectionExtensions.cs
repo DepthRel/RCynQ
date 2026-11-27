@@ -78,6 +78,8 @@ public static class SyncServiceCollectionExtensions
         services.TryAddSingleton<GitMergeApplier>();
         services.TryAddSingleton<IConflictResolver, DefaultConflictResolver>();
         services.TryAddSingleton<StateTracker>();
+        services.TryAddSingleton<Watching.IDirectoryWatcherFactory, Watching.FileSystemDirectoryWatcherFactory>();
+        services.TryAddSingleton<Watching.WorkingTreeWatcher>();
         services.TryAddSingleton<SyncBase.SyncBaseMetadataStore>();
         services.TryAddSingleton<SyncBase.IGitSyncBaseLocator, SyncBase.GitSyncBaseLocator>();
         services.TryAddSingleton<SyncBase.SyncBaseManager>();

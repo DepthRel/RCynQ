@@ -35,6 +35,21 @@ public interface IFileManifestBuilder
     Task<IReadOnlyList<FileEntry>> ScanAsync(string directory, string ignoreRulesDirectory, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Describes some paths of a directory exactly as <see cref="ScanAsync(string, string, CancellationToken)"/> would, without
+    /// walking the rest of the tree: for a look that already knows which files can differ.
+    /// </summary>
+    /// <param name="directory">The directory. A missing directory is treated as empty.</param>
+    /// <param name="ignoreRulesDirectory">The directory whose <c>.gitignore</c> files decide what is skipped.</param>
+    /// <param name="paths">The paths relative to <paramref name="directory"/>, with <c>/</c> separators.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>
+    /// The entries a scan would hold at these paths, ordered by path (ordinal); a path that is missing, a directory, or
+    /// left out (by its own name or by a directory above it) has none.
+    /// </returns>
+    /// <exception cref="ArgumentException">A directory path is blank.</exception>
+    Task<IReadOnlyList<FileEntry>> DescribeAsync(string directory, string ignoreRulesDirectory, IEnumerable<string> paths, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Compares the base directory with the incoming directory, applying the <c>.gitignore</c> files of the incoming directory to both.
     /// </summary>
     /// <param name="baseDirectory">The base directory.</param>

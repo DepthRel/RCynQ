@@ -118,15 +118,19 @@
 
     <!-- Messages: service start problems and messages of the current page -->
     <StackPanel Grid.Row="1" IsVisible="{Binding !IsSetupVisible}">
-      <!-- A new version is published: the website of the project, or no reminders about this version. -->
+      <!-- A new version is published: the website of the project, no reminders about this version, or closed until the next start. -->
       <Border Classes="banner info" Margin="28,14,28,0" IsVisible="{Binding Updates.IsBannerVisible, FallbackValue=False}">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
           <controls:IconView IconKey="Icon.Download" Foreground="{StaticResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Top" />
           <TextBlock Grid.Column="1" Text="{Binding Updates.BannerText, FallbackValue=''}" TextWrapping="Wrap" VerticalAlignment="Center" />
           <Button Grid.Column="2" Classes="accent" Margin="8,0,0,0" Padding="10,4" MinHeight="28" VerticalAlignment="Center"
                   Content="{loc:Loc Update.OpenSite}" Command="{Binding Updates.OpenSiteCommand, FallbackValue={x:Null}}" />
           <Button Grid.Column="3" Classes="outline" Margin="8,0,0,0" Padding="10,4" MinHeight="28" VerticalAlignment="Center"
                   Content="{loc:Loc Update.Skip}" Command="{Binding Updates.SkipCommand, FallbackValue={x:Null}}" />
+          <Button Grid.Column="4" Classes="icon" Padding="4" Margin="8,0,0,0" VerticalAlignment="Center"
+                  Command="{Binding Updates.HideCommand, FallbackValue={x:Null}}" ToolTip.Tip="{loc:Loc Common.Hide}">
+            <controls:IconView Classes="small" IconKey="Icon.X" />
+          </Button>
         </Grid>
       </Border>
       <Border Classes="banner warning" Margin="28,14,28,0" IsVisible="{Binding HasInstallationWarning}">

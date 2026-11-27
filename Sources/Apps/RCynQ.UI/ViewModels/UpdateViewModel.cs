@@ -11,12 +11,12 @@ namespace RCynQ.UI.ViewModels;
 
 /// <summary>
 /// Tells the user about a new version: it checks a while after the start and then once a day, shows a banner in the main
-/// window until the user opens the website or asks not to be reminded of that version, and keeps the state for the
-/// settings and the icon in the notification area.
+/// window until the user closes it or asks not to be reminded of that version, and keeps the state for the settings and
+/// the icon in the notification area.
 /// </summary>
 /// <remarks>
-/// A version the user skipped is not offered again, but any later one is. A failed check shows no banner; only the
-/// settings tell why it failed.
+/// A version the user skipped is not offered again, but any later one is. A closed banner stays hidden until the next
+/// start, unless a later version is found meanwhile. A failed check shows no banner; only the settings tell why it failed.
 /// </remarks>
 public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 {
@@ -53,6 +53,12 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 
     /// <summary>The result of the last check, or <see langword="null"/> before the first one.</summary>
     private UpdateCheckResult? _last;
+
+    /// <summary>
+    /// The version whose banner the user closed in this run, or <see langword="null"/>; kept only in memory, so the banner
+    /// comes back after the next start.
+    /// </summary>
+    private Version? _hidden;
 
     /// <summary>Why the last choice of the user could not be stored, or <see langword="null"/>.</summary>
     [ObservableProperty]
@@ -107,9 +113,11 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Gets a value indicating whether the banner of the main window is shown: a newer version that the user did not ask
-    /// to skip. A version later than the skipped one is shown again.
+    /// to skip and whose banner was not closed in this run. A version later than the skipped or closed one is shown again.
     /// </summary>
-    public bool IsBannerVisible => IsAvailable && (_preferences.SkippedVersion is not { } skipped || Latest! > skipped);
+    public bool IsBannerVisible => IsAvailable &&
+        (_preferences.SkippedVersion is not { } skipped || Latest! > skipped) &&
+        (_hidden is null || Latest! > _hidden);
 
     /// <summary>
     /// Gets the text of the banner.
@@ -238,6 +246,16 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
             Error = _localizer.Describe(ex);
         }
 
+        OnPropertyChanged(nameof(IsBannerVisible));
+    }
+
+    /// <summary>
+    /// Closes the banner until the next start; nothing is stored, and a later version shows it again.
+    /// </summary>
+    [RelayCommand]
+    private void Hide()
+    {
+        _hidden = Latest;
         OnPropertyChanged(nameof(IsBannerVisible));
     }
 

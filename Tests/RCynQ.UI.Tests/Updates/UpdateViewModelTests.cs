@@ -11,7 +11,7 @@ namespace RCynQ.UI.Tests.Updates;
 
 /// <summary>
 /// Tests of <see cref="UpdateViewModel"/>: when the application checks, when the banner shows, and that skipping a
-/// version does not hide a later one.
+/// version or closing its banner does not hide a later one.
 /// </summary>
 public sealed class UpdateViewModelTests
 {
@@ -87,6 +87,36 @@ public sealed class UpdateViewModelTests
         await updates.CheckNowCommand.ExecuteAsync(null);
 
         updates.IsBannerVisible.Should().BeTrue("a version later than the skipped one is offered again");
+    }
+
+    /// <summary>
+    /// Verifies that closing the banner hides it for this run without storing anything, that the daily check does not
+    /// bring the same version back, and that a later version shows it again.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task Closed_Banner_Stays_Hidden_Until_A_Later_Version()
+    {
+        Found("0.3.0");
+        using var updates = Create();
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        updates.HideCommand.Execute(null);
+        updates.IsBannerVisible.Should().BeFalse();
+        updates.IsAvailable.Should().BeTrue("the settings still tell about it");
+        _preferences.DidNotReceive().Skip(Arg.Any<Version>());
+
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        updates.IsBannerVisible.Should().BeFalse("the same version found again stays closed");
+
+        Found("0.3.1");
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        updates.IsBannerVisible.Should().BeTrue("a version later than the closed one is offered again");
+
+        using var restarted = Create();
+        Found("0.3.0");
+        await restarted.CheckNowCommand.ExecuteAsync(null);
+        restarted.IsBannerVisible.Should().BeTrue("a closed banner comes back after the next start");
     }
 
     /// <summary>

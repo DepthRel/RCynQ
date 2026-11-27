@@ -74,6 +74,34 @@ public sealed class GitRepositoryServiceIndexTests : IDisposable
     }
 
     /// <summary>
+    /// Verifies that the commit of HEAD and the branch are read in one look, that a detached HEAD has no branch, and that
+    /// a repository without a commit and a folder outside any repository are left to the slower questions.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task Head_And_Branch_Are_Read_In_One_Look()
+    {
+        if (!await GitIntegrationTests.GitAvailableAsync())
+        {
+            return;
+        }
+
+        var service = new GitRepositoryService(TestTexts.English, _git);
+        await RunGitAsync("init", "-b", "main");
+        (await service.TryReadHeadAsync(_repo.Path)).Should().BeNull("there is no commit yet");
+
+        var commit = await CommitAsync();
+        (await service.TryReadHeadAsync(_repo.Path)).Should().Be(new GitHeadState(commit, "main"));
+
+        await RunGitAsync("checkout", "--detach");
+        (await service.TryReadHeadAsync(_repo.Path)).Should().Be(new GitHeadState(commit, null));
+
+        using var outside = new TempDirectory();
+        (await service.TryReadHeadAsync(outside.Path)).Should().BeNull("the folder is no working tree");
+        (await service.TryReadHeadAsync(outside["missing"])).Should().BeNull();
+    }
+
+    /// <summary>
     /// Releases the temporary folder.
     /// </summary>
     public void Dispose() => _repo.Dispose();

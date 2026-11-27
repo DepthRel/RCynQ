@@ -44,7 +44,7 @@ On the Workstation and the Origin, install Git and check it: `git --version`.
 
 Use a clean package for every computer. Do not copy a folder in which RCynQ has already run: its `config` and `data` folders are the identity of that node.
 
-**New versions.** A few seconds after the start and then once a day RCynQ reads the list of releases on its website. When a newer version is out, a banner in the window offers **Open the website** (the downloads of the project) or **Do not remind me about this version**; a later version is offered again. Nothing is downloaded or installed by itself, and nothing about you or your nodes is sent. **Settings → Updates** shows what the last check found, checks on demand and turns the checks off.
+**New versions.** A few seconds after the start and then once a day RCynQ reads the list of releases on its website. When a newer version is out, a banner in the window offers **Open the website** (the downloads of the project) or **Do not remind me about this version**; a later version is offered again. The cross on the right closes the banner until the next start. Nothing is downloaded or installed by itself, and nothing about you or your nodes is sent. **Settings → Updates** shows what the last check found, checks on demand and turns the checks off.
 
 ## 3. Choose how the node accepts connections
 

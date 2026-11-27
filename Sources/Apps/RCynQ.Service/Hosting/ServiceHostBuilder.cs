@@ -149,6 +149,7 @@ public static class ServiceHostBuilder
             services.AddHostedService<RolePipelineHostedService>();
             services.AddHostedService<DataRetentionBackgroundService>();
             services.AddHostedService<LinkRouteMonitor>();
+            services.AddHostedService<WorkingTreeWatchService>();
         }
 
         if (TryGetParentProcessId(args, out var parentProcessId))

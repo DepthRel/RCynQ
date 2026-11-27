@@ -62,18 +62,35 @@ public sealed class GitSyncBaseLocator : IGitSyncBaseLocator
     {
         var workdir = _repository.Current?.Path;
         var isWorkstation = _node.Role == NodeRole.Workstation;
-        if (workdir is null || !await _git.IsWorkTreeAsync(workdir, cancellationToken))
+        if (workdir is null)
         {
             return new GitSyncBaseTarget(false, null, null, _localizer.Get(isWorkstation ? "SyncBase.Workstation.NoRepository" : "SyncBase.Origin.NoRepository"));
         }
 
-        var head = await _git.GetHeadCommitAsync(workdir, cancellationToken);
-        if (head is null)
+        // Runs on every look at the working tree: the usual case, a repository with a commit, is read with one command.
+        string head;
+        string? branch;
+        if (await _git.TryReadHeadAsync(workdir, cancellationToken) is { } state)
         {
-            return new GitSyncBaseTarget(true, null, null, _localizer.Get(isWorkstation ? "SyncBase.Workstation.NoCommits" : "SyncBase.Origin.NoCommits"));
+            head = state.Commit;
+            branch = state.Branch;
+        }
+        else
+        {
+            if (!await _git.IsWorkTreeAsync(workdir, cancellationToken))
+            {
+                return new GitSyncBaseTarget(false, null, null, _localizer.Get(isWorkstation ? "SyncBase.Workstation.NoRepository" : "SyncBase.Origin.NoRepository"));
+            }
+
+            if (await _git.GetHeadCommitAsync(workdir, cancellationToken) is not { } commit)
+            {
+                return new GitSyncBaseTarget(true, null, null, _localizer.Get(isWorkstation ? "SyncBase.Workstation.NoCommits" : "SyncBase.Origin.NoCommits"));
+            }
+
+            head = commit;
+            branch = await _git.GetCurrentBranchAsync(workdir, cancellationToken);
         }
 
-        var branch = await _git.GetCurrentBranchAsync(workdir, cancellationToken);
         if (!isWorkstation)
         {
             return new GitSyncBaseTarget(true, branch, head, null);
@@ -97,6 +114,7 @@ public sealed class GitSyncBaseLocator : IGitSyncBaseLocator
             return new GitSyncBaseTarget(true, branch, null, _localizer.Format("SyncBase.Workstation.NotFetched", branch));
         }
 
+        // Against the commit just resolved, not the name: a fetch does not wait for the working tree and may move the ref.
         var common = await _git.GetMergeBaseAsync(workdir, head, originCommit, cancellationToken);
         if (common is null)
         {

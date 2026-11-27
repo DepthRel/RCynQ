@@ -187,8 +187,9 @@ public sealed partial class MainViewModel : ObservableObject
         _events.LinkRoutesChanged += (_, evt) => _dispatcher.Post(() => RoleAndNodes.ApplyRoutes(evt.Routes));
         _events.JoinProgress += (_, evt) => _dispatcher.Post(() => RoleAndNodes.ApplyJoinProgress(evt));
 
-        // The overview shows a summary of the state; the full one comes once the node has looked at its working tree.
-        _events.StateCaptured += (_, _) => _dispatcher.Post(() => RefreshOrInvalidate(Overview));
+        // The overview shows a summary of the state; the full one comes once the node has looked at its working tree. The
+        // node also looks by itself whenever the working tree changed, so the list of changed files follows the edits.
+        _events.StateCaptured += (_, _) => _dispatcher.Post(OnStateCaptured);
         branches.Repositories = repositories;
         if (repositories is not null)
         {
@@ -445,14 +446,20 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Reads the changed files again when the user comes back to the window: an edit made in another program raises no
-    /// event, and the buttons of the Synchronization tab depend on the list.
+    /// Shows the state the node has just captured: the overview reads its summary, and the Synchronization tab on screen
+    /// reads the changed files the node found, without asking it to look again. A tab that is not on screen reads them
+    /// when it is opened.
     /// </summary>
-    public void OnWindowActivated()
+    private void OnStateCaptured()
     {
-        if (_initialized)
+        RefreshOrInvalidate(Overview);
+        if (_initialized && ReferenceEquals(CurrentPage, Sync))
         {
-            RefreshOrInvalidate(Sync);
+            _ = Sync.ShowCapturedAsync();
+        }
+        else
+        {
+            Sync.Invalidate();
         }
     }
 

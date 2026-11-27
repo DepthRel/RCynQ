@@ -4,6 +4,7 @@ using RCynQ.Core.Enums;
 using RCynQ.Core.Patches;
 using RCynQ.Core.Validation;
 using RCynQ.Git.Hashing;
+using RCynQ.Git.Paths;
 
 namespace RCynQ.Git.Manifest;
 
@@ -53,55 +54,56 @@ public sealed class DefaultFileManifestBuilder : IFileManifestBuilder
         }
 
         var rootFull = Path.GetFullPath(root);
-        var rulesFull = Path.GetFullPath(rulesRoot);
-        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = false };
+        var ignore = new TreeIgnoreRules(_filter, rulesRoot);
         var entries = new List<FileEntry>();
-        var pending = new Stack<(DirectoryInfo Directory, string Relative, IReadOnlyList<ScopedRules> Rules)>();
-        pending.Push((new DirectoryInfo(rootFull), string.Empty, Extend(Array.Empty<ScopedRules>(), rulesFull, string.Empty)));
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new DirectoryInfo(rootFull));
 
         while (pending.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var (current, currentRelative, rules) = pending.Pop();
-            foreach (var info in current.EnumerateFileSystemInfos("*", options))
+            foreach (var info in pending.Pop().EnumerateFileSystemInfos("*", ListingOptions))
             {
                 var relative = Path.GetRelativePath(rootFull, info.FullName).Replace('\\', '/');
-                if (info is DirectoryInfo subdirectory && _filter.IsDirectoryExcluded(subdirectory.Name))
+                if (IsExcluded(info, relative, ignore))
                 {
                     continue;
                 }
 
-                if (info is FileInfo file && _filter.IsFileExcluded(file.Name))
+                if (info is DirectoryInfo { LinkTarget: null } subdirectory)
                 {
+                    pending.Push(subdirectory);
                     continue;
                 }
 
-                // A symbolic link to a directory is a file for Git, so a "name/" pattern does not describe it.
-                var isDirectory = info is DirectoryInfo && info.LinkTarget is null;
-                if (IsIgnored(rules, relative, isDirectory))
-                {
-                    continue;
-                }
+                entries.Add(await DescribeAsync(info, relative, cancellationToken));
+            }
+        }
 
-                if (info.LinkTarget is { } target)
-                {
-                    var targetBytes = Encoding.UTF8.GetBytes(target);
-                    entries.Add(new FileEntry(relative, DefaultStateHasher.Sha256Hex(targetBytes), targetBytes.Length, true));
-                    continue;
-                }
+        return entries.OrderBy(entry => entry.Path, StringComparer.Ordinal).ToArray();
+    }
 
-                if (info is DirectoryInfo directoryInfo)
-                {
-                    pending.Push((directoryInfo, relative, Extend(rules, rulesFull, relative)));
-                    continue;
-                }
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<FileEntry>> DescribeAsync(string directory, string ignoreRulesDirectory, IEnumerable<string> paths, CancellationToken cancellationToken = default)
+    {
+        var root = Guard.NotBlank(directory, nameof(directory));
+        var rulesRoot = Guard.NotBlank(ignoreRulesDirectory, nameof(ignoreRulesDirectory));
+        ArgumentNullException.ThrowIfNull(paths);
+        if (!Directory.Exists(root))
+        {
+            return Array.Empty<FileEntry>();
+        }
 
-                var fileInfo = (FileInfo)info;
-                var length = fileInfo.Length;
-                var sha256 = _hashes is null
-                    ? await DefaultStateHasher.Sha256FileAsync(fileInfo.FullName, cancellationToken)
-                    : await _hashes.GetSha256Async(fileInfo, cancellationToken);
-                entries.Add(new FileEntry(relative, sha256, length, false));
+        var tree = new PartialTree(Path.GetFullPath(root), new TreeIgnoreRules(_filter, rulesRoot), this);
+        var entries = new List<FileEntry>();
+        foreach (var path in paths.Distinct(StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // The same checks as the walk of ScanAsync, made only along the way to each path.
+            if (tree.Find(path) is { } info)
+            {
+                entries.Add(await DescribeAsync(info, path, cancellationToken));
             }
         }
 
@@ -122,57 +124,55 @@ public sealed class DefaultFileManifestBuilder : IFileManifestBuilder
     }
 
     /// <summary>
-    /// Adds the <c>.gitignore</c> of a directory to the rules that apply below it.
+    /// How a directory is listed: every entry, hidden and system ones too, without descending.
     /// </summary>
-    /// <param name="parents">The rules of the parent directories, outermost first.</param>
-    /// <param name="rulesRoot">The directory whose <c>.gitignore</c> files are read.</param>
-    /// <param name="relativeDirectory">The directory relative to the scanned root, with <c>/</c> separators; empty for the root.</param>
-    /// <returns>The rules that apply to the entries of the directory.</returns>
-    private IReadOnlyList<ScopedRules> Extend(IReadOnlyList<ScopedRules> parents, string rulesRoot, string relativeDirectory)
+    private static EnumerationOptions ListingOptions => new() { AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = false };
+
+    /// <summary>
+    /// Tells whether a snapshot leaves an entry of a directory out: by the names the filter excludes, or by the
+    /// <c>.gitignore</c> files.
+    /// </summary>
+    /// <param name="info">The entry as its directory listed it.</param>
+    /// <param name="relative">The path relative to the scanned root, with <c>/</c> separators.</param>
+    /// <param name="ignore">The <c>.gitignore</c> files of the tree.</param>
+    /// <returns><see langword="true"/> when the entry is left out.</returns>
+    private bool IsExcluded(FileSystemInfo info, string relative, TreeIgnoreRules ignore)
     {
-        if (!_filter.RespectGitIgnore)
+        if (info is DirectoryInfo directory && _filter.IsDirectoryExcluded(directory.Name))
         {
-            return parents;
+            return true;
         }
 
-        var file = Path.Combine(rulesRoot, relativeDirectory.Replace('/', Path.DirectorySeparatorChar), ".gitignore");
-        if (!File.Exists(file))
+        if (info is FileInfo file && _filter.IsFileExcluded(file.Name))
         {
-            return parents;
+            return true;
         }
 
-        var rules = GitIgnoreRules.Parse(File.ReadAllText(file), _filter.GitIgnoreIgnoreCase);
-        return rules.IsEmpty ? parents : parents.Append(new ScopedRules(relativeDirectory, rules)).ToArray();
+        // A symbolic link to a directory is a file for Git, so a "name/" pattern does not describe it.
+        return ignore.IsIgnored(relative, info is DirectoryInfo && info.LinkTarget is null);
     }
 
     /// <summary>
-    /// Evaluates the rules of every enclosing directory; a deeper <c>.gitignore</c> overrides a shallower one.
+    /// Describes a file or a symbolic link of a snapshot.
     /// </summary>
-    /// <param name="rules">The applicable rules, outermost first.</param>
-    /// <param name="relativePath">The path relative to the scanned root.</param>
-    /// <param name="isDirectory">Whether the path is a directory.</param>
-    /// <returns><see langword="true"/> when the path is ignored.</returns>
-    private static bool IsIgnored(IReadOnlyList<ScopedRules> rules, string relativePath, bool isDirectory)
+    /// <param name="info">The entry; not a directory.</param>
+    /// <param name="relative">The path relative to the scanned root, with <c>/</c> separators.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The entry of the manifest.</returns>
+    private async Task<FileEntry> DescribeAsync(FileSystemInfo info, string relative, CancellationToken cancellationToken)
     {
-        for (var i = rules.Count - 1; i >= 0; i--)
+        if (info.LinkTarget is { } target)
         {
-            var scoped = rules[i];
-            var local = scoped.Directory.Length == 0 ? relativePath : relativePath[(scoped.Directory.Length + 1)..];
-            if (scoped.Rules.Match(local, isDirectory) is { } ignored)
-            {
-                return ignored;
-            }
+            var targetBytes = Encoding.UTF8.GetBytes(target);
+            return new FileEntry(relative, DefaultStateHasher.Sha256Hex(targetBytes), targetBytes.Length, true);
         }
 
-        return false;
+        var file = (FileInfo)info;
+        var sha256 = _hashes is null
+            ? await DefaultStateHasher.Sha256FileAsync(file.FullName, cancellationToken)
+            : await _hashes.GetSha256Async(file, cancellationToken);
+        return new FileEntry(relative, sha256, file.Length, false);
     }
-
-    /// <summary>
-    /// The rules of one <c>.gitignore</c> file and the directory they are relative to.
-    /// </summary>
-    /// <param name="Directory">The directory of the file relative to the scanned root; empty for the root.</param>
-    /// <param name="Rules">The rules.</param>
-    private sealed record ScopedRules(string Directory, GitIgnoreRules Rules);
 
     /// <summary>
     /// Compares two scanned states.
@@ -206,5 +206,117 @@ public sealed class DefaultFileManifestBuilder : IFileManifestBuilder
         }
 
         return changes.OrderBy(change => change.Path, StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>
+    /// The part of a tree on the way to some of its paths: lists only the directories these paths lie in, each once, and
+    /// decides about every entry on the way as the walk of <see cref="ScanAsync(string, string, CancellationToken)"/> would.
+    /// </summary>
+    private sealed class PartialTree
+    {
+        /// <summary>The full path of the root.</summary>
+        private readonly string _root;
+
+        /// <summary>The <c>.gitignore</c> files of the tree.</summary>
+        private readonly TreeIgnoreRules _ignore;
+
+        /// <summary>The builder whose filter decides.</summary>
+        private readonly DefaultFileManifestBuilder _owner;
+
+        /// <summary>The entries of the listed directories by name, or <see langword="null"/> for a directory a walk would not enter.</summary>
+        private readonly Dictionary<string, Dictionary<string, FileSystemInfo>?> _listings = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PartialTree"/> class.
+        /// </summary>
+        /// <param name="root">The full path of the root.</param>
+        /// <param name="ignore">The <c>.gitignore</c> files of the tree.</param>
+        /// <param name="owner">The builder whose filter decides.</param>
+        public PartialTree(string root, TreeIgnoreRules ignore, DefaultFileManifestBuilder owner)
+        {
+            _root = root;
+            _ignore = ignore;
+            _owner = owner;
+        }
+
+        /// <summary>
+        /// Finds the file or symbolic link a snapshot would hold at a path.
+        /// </summary>
+        /// <param name="relativePath">The path relative to the root, with <c>/</c> separators.</param>
+        /// <returns>The entry, or <see langword="null"/> when the path is missing, a directory, or left out.</returns>
+        public FileSystemInfo? Find(string relativePath)
+        {
+            // Every step is a name looked up in the listing of a directory, so "..", "." or an empty step finds nothing; a
+            // trailing slash is how Git names a directory (a nested repository) and is no file.
+            if (relativePath.Length == 0 || relativePath.EndsWith('/'))
+            {
+                return null;
+            }
+
+            var listing = ListingOf(TreeIgnoreRules.ParentOf(relativePath));
+            var name = relativePath[(relativePath.LastIndexOf('/') + 1)..];
+            if (listing is null || !listing.TryGetValue(name, out var info) || _owner.IsExcluded(info, relativePath, _ignore))
+            {
+                return null;
+            }
+
+            return info is DirectoryInfo { LinkTarget: null } ? null : info;
+        }
+
+        /// <summary>
+        /// Lists a directory the walk would enter.
+        /// </summary>
+        /// <param name="relativeDirectory">The directory relative to the root; empty for the root.</param>
+        /// <returns>The entries by name, or <see langword="null"/> when the walk would not reach the directory.</returns>
+        private Dictionary<string, FileSystemInfo>? ListingOf(string relativeDirectory)
+        {
+            if (_listings.TryGetValue(relativeDirectory, out var known))
+            {
+                return known;
+            }
+
+            var listing = relativeDirectory.Length == 0 ? List(new DirectoryInfo(_root)) : ListChild(relativeDirectory);
+            _listings[relativeDirectory] = listing;
+            return listing;
+        }
+
+        /// <summary>
+        /// Lists a directory below the root when the walk would enter it: its parent is entered, and it is a real directory
+        /// that is not left out.
+        /// </summary>
+        /// <param name="relativeDirectory">The directory relative to the root.</param>
+        /// <returns>The entries by name, or <see langword="null"/>.</returns>
+        private Dictionary<string, FileSystemInfo>? ListChild(string relativeDirectory)
+        {
+            var parent = ListingOf(TreeIgnoreRules.ParentOf(relativeDirectory));
+            var name = relativeDirectory[(relativeDirectory.LastIndexOf('/') + 1)..];
+            if (parent is null || !parent.TryGetValue(name, out var info) || info is not DirectoryInfo { LinkTarget: null } directory)
+            {
+                return null;
+            }
+
+            return _owner.IsExcluded(directory, relativeDirectory, _ignore) ? null : List(directory);
+        }
+
+        /// <summary>
+        /// Lists the entries of a directory by name, as the walk sees them.
+        /// </summary>
+        /// <remarks>
+        /// Names compare as the file system of the platform does, so a path Git spells in another case still finds its file
+        /// on Windows; of two names that differ only in case (a case-sensitive folder) the first one listed wins.
+        /// </remarks>
+        /// <param name="directory">The directory.</param>
+        /// <returns>The entries by name.</returns>
+        private static Dictionary<string, FileSystemInfo> List(DirectoryInfo directory)
+        {
+            var entries = new Dictionary<string, FileSystemInfo>(
+                PathUtility.PlatformComparison == StringComparison.OrdinalIgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            foreach (var info in directory.EnumerateFileSystemInfos("*", ListingOptions))
+            {
+                entries.TryAdd(info.Name, info);
+            }
+
+            return entries;
+        }
     }
 }

@@ -44,7 +44,7 @@ En la Workstation y el Origin instala Git y compruébalo: `git --version`.
 
 Usa un paquete limpio para cada equipo. No copies una carpeta en la que RCynQ ya se haya ejecutado: sus carpetas `config` y `data` son la identidad de ese nodo.
 
-**Versiones nuevas.** Unos segundos después del inicio y luego una vez al día, RCynQ lee la lista de versiones publicadas en su sitio web. Cuando sale una versión más reciente, un aviso en la ventana ofrece **Abrir el sitio web** (las descargas del proyecto) o **No recordarme esta versión**; una versión posterior se vuelve a ofrecer. Nada se descarga ni se instala por sí solo, y no se envía nada sobre usted ni sobre sus nodos. **Ajustes → Actualizaciones** muestra el resultado de la última comprobación, comprueba a petición y desactiva las comprobaciones.
+**Versiones nuevas.** Unos segundos después del inicio y luego una vez al día, RCynQ lee la lista de versiones publicadas en su sitio web. Cuando sale una versión más reciente, un aviso en la ventana ofrece **Abrir el sitio web** (las descargas del proyecto) o **No recordarme esta versión**; una versión posterior se vuelve a ofrecer. La cruz de la derecha cierra el aviso hasta el próximo inicio. Nada se descarga ni se instala por sí solo, y no se envía nada sobre usted ni sobre sus nodos. **Ajustes → Actualizaciones** muestra el resultado de la última comprobación, comprueba a petición y desactiva las comprobaciones.
 
 ## 3. Elige cómo acepta conexiones el nodo
 

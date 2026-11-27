@@ -241,14 +241,56 @@ public sealed class SyncBaseManager
             return Array.Empty<Core.Patches.FileChange>();
         }
 
-        ISet<string>? candidates = null;
-        if (syncBase is { Mode: SyncBaseMode.Git, Commit: { } commit })
+        var gitChanges = syncBase is { Mode: SyncBaseMode.Git, Commit: not null } ? await GetGitChangesAsync(syncBase, cancellationToken) : null;
+        return await SelectPendingAsync(differences, syncBase, gitChanges, cancellationToken);
+    }
+
+    /// <summary>
+    /// Lists the files Git reports as changed since the commit of a Git sync base: what <see cref="SelectPendingAsync(IReadOnlyList{Core.Patches.FileChange}, SyncBaseStatus, CancellationToken)"/>
+    /// and <see cref="ListChangedAsync(IReadOnlyList{Core.Patches.FileChange}, SyncBaseStatus, CancellationToken)"/> ask Git for, asked once for both.
+    /// </summary>
+    /// <param name="syncBase">The status returned by <see cref="EnsureAsync"/>; a ready Git base.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The paths relative to the working tree and how each differs from the commit.</returns>
+    /// <exception cref="ArgumentException">The base is not a ready Git base.</exception>
+    public Task<IReadOnlyDictionary<string, ChangeKind>> GetGitChangesAsync(SyncBaseStatus syncBase, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(syncBase);
+        if (syncBase is not { IsReady: true, Mode: SyncBaseMode.Git, Commit: { } commit })
         {
-            // Only the current state of the Git working tree decides: a file Git no longer sees as changed (for example one that came
-            // from the peer and was then discarded here) is not a change, whatever the sync base still remembers about it. Commits
-            // that go as commits are not changes of the working tree either.
-            candidates = new HashSet<string>(await _git.GetChangedSinceAsync(_paths.Workdir, syncBase.ChangesSince ?? commit, cancellationToken), PathComparer);
+            throw new ArgumentException("A ready Git sync base is required.", nameof(syncBase));
         }
+
+        return _git.GetChangedFilesSinceAsync(_paths.Workdir, syncBase.ChangesSince ?? commit, cancellationToken);
+    }
+
+    /// <summary>
+    /// Narrows the byte-level differences to the pending changes, as <see cref="SelectPendingAsync(IReadOnlyList{Core.Patches.FileChange}, SyncBaseStatus, CancellationToken)"/>
+    /// does, with the answer of Git already at hand.
+    /// </summary>
+    /// <param name="differences">The differences found by comparing the sync base with the working tree byte by byte.</param>
+    /// <param name="syncBase">The status returned by <see cref="EnsureAsync"/>.</param>
+    /// <param name="gitChanges">What <see cref="GetGitChangesAsync"/> returned for a Git base; <see langword="null"/> for a manual one.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The pending changes.</returns>
+    /// <remarks>The caller must hold the <see cref="WorkingTreeLock"/>.</remarks>
+    public async Task<IReadOnlyList<Core.Patches.FileChange>> SelectPendingAsync(
+        IReadOnlyList<Core.Patches.FileChange> differences,
+        SyncBaseStatus syncBase,
+        IReadOnlyDictionary<string, ChangeKind>? gitChanges,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(differences);
+        ArgumentNullException.ThrowIfNull(syncBase);
+        if (differences.Count == 0 || !syncBase.IsReady)
+        {
+            return Array.Empty<Core.Patches.FileChange>();
+        }
+
+        // Only the current state of the Git working tree decides: a file Git no longer sees as changed (for example one that came
+        // from the peer and was then discarded here) is not a change, whatever the sync base still remembers about it. Commits
+        // that go as commits are not changes of the working tree either.
+        var candidates = gitChanges is null ? null : new HashSet<string>(gitChanges.Keys, PathComparer);
 
         var pending = new List<Core.Patches.FileChange>();
         foreach (var change in differences)
@@ -297,15 +339,29 @@ public sealed class SyncBaseManager
     {
         ArgumentNullException.ThrowIfNull(pending);
         ArgumentNullException.ThrowIfNull(syncBase);
+        var gitChanges = syncBase is { IsReady: true, Mode: SyncBaseMode.Git, Commit: not null } ? await GetGitChangesAsync(syncBase, cancellationToken) : null;
+        return ListChanged(pending, gitChanges);
+    }
+
+    /// <summary>
+    /// Lists every file that differs from the Git commit, as <see cref="ListChangedAsync(IReadOnlyList{Core.Patches.FileChange}, SyncBaseStatus, CancellationToken)"/>
+    /// does, with the answer of Git already at hand.
+    /// </summary>
+    /// <param name="pending">The pending changes.</param>
+    /// <param name="gitChanges">What <see cref="GetGitChangesAsync"/> returned for a Git base; <see langword="null"/> without one.</param>
+    /// <returns>The files ordered by path (ordinal).</returns>
+    public static IReadOnlyList<ChangedFile> ListChanged(IReadOnlyList<Core.Patches.FileChange> pending, IReadOnlyDictionary<string, ChangeKind>? gitChanges)
+    {
+        ArgumentNullException.ThrowIfNull(pending);
         var listed = new Dictionary<string, ChangedFile>(PathComparer);
         foreach (var change in pending)
         {
             listed[change.Path] = new ChangedFile(change.Kind, change.Path, false);
         }
 
-        if (syncBase is { IsReady: true, Mode: SyncBaseMode.Git, Commit: { } commit })
+        if (gitChanges is not null)
         {
-            foreach (var (path, kind) in await _git.GetChangedFilesSinceAsync(_paths.Workdir, syncBase.ChangesSince ?? commit, cancellationToken))
+            foreach (var (path, kind) in gitChanges)
             {
                 // What a dead process left of a half-prepared patch is untracked for Git, but it is not a file of the user.
                 if (path.Split('/').Any(Git.Paths.PathUtility.IsApplyStagingName))

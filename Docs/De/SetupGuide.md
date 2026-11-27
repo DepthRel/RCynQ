@@ -44,7 +44,7 @@ Installieren Sie auf Workstation und Origin Git und prüfen Sie es: `git --versi
 
 Verwenden Sie für jeden Rechner ein sauberes Paket. Kopieren Sie keinen Ordner, in dem RCynQ schon gelaufen ist: seine Ordner `config` und `data` sind die Identität dieses Knotens.
 
-**Neue Versionen.** Einige Sekunden nach dem Start und danach einmal täglich liest RCynQ die Liste der Veröffentlichungen auf seiner Website. Ist eine neuere Version erschienen, bietet ein Banner im Fenster **Website öffnen** (die Downloads des Projekts) oder **Nicht mehr an diese Version erinnern** an; eine spätere Version wird wieder angeboten. Es wird nichts von selbst heruntergeladen oder installiert, und über Sie oder Ihre Knoten wird nichts gesendet. **Einstellungen → Updates** zeigt das Ergebnis der letzten Prüfung, prüft auf Wunsch und schaltet die Prüfungen aus.
+**Neue Versionen.** Einige Sekunden nach dem Start und danach einmal täglich liest RCynQ die Liste der Veröffentlichungen auf seiner Website. Ist eine neuere Version erschienen, bietet ein Banner im Fenster **Website öffnen** (die Downloads des Projekts) oder **Nicht mehr an diese Version erinnern** an; eine spätere Version wird wieder angeboten. Das Kreuz rechts schließt das Banner bis zum nächsten Start. Es wird nichts von selbst heruntergeladen oder installiert, und über Sie oder Ihre Knoten wird nichts gesendet. **Einstellungen → Updates** zeigt das Ergebnis der letzten Prüfung, prüft auf Wunsch und schaltet die Prüfungen aus.
 
 ## 3. Wählen, wie der Knoten Verbindungen annimmt
 

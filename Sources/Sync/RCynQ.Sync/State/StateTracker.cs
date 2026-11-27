@@ -3,6 +3,7 @@ using RCynQ.Core.Abstractions.Events;
 using RCynQ.Core.Abstractions.Patches;
 using RCynQ.Core.Abstractions.Repositories;
 using RCynQ.Core.Config;
+using RCynQ.Core.Enums;
 using RCynQ.Core.Events;
 using RCynQ.Core.Patches;
 using RCynQ.Core.State;
@@ -249,19 +250,35 @@ public sealed class StateTracker
         using (await _lock.AcquireAsync(cancellationToken))
         {
             status = await _base.EnsureAsync(cancellationToken);
-            local = await _manifest.ScanAsync(_paths.Workdir, cancellationToken);
-            if (status.IsReady)
+            if (status is { IsReady: true, Mode: SyncBaseMode.Git, Commit: not null })
             {
-                // The base is read with the rules of the working tree, see IFileManifestBuilder.BuildAsync.
-                syncBase = await _manifest.ScanAsync(_paths.SyncBase, _paths.Workdir, cancellationToken);
-                pending = await _base.SelectPendingAsync(DefaultFileManifestBuilder.Compare(syncBase, local), status, cancellationToken);
-                changed = await _base.ListChangedAsync(pending, status, cancellationToken);
+                // With a Git base only the files Git reports as changed since the commit can be pending (see
+                // SyncBaseManager.SelectPendingAsync), so only they are read, on both sides, instead of both whole trees.
+                // Git is asked once, for the pending changes and the list of changed files alike.
+                var gitChanges = await _base.GetGitChangesAsync(status, cancellationToken);
+                local = await _manifest.DescribeAsync(_paths.Workdir, _paths.Workdir, gitChanges.Keys, cancellationToken);
+                syncBase = await _manifest.DescribeAsync(_paths.SyncBase, _paths.Workdir, gitChanges.Keys, cancellationToken);
+                pending = await _base.SelectPendingAsync(DefaultFileManifestBuilder.Compare(syncBase, local), status, gitChanges, cancellationToken);
+                changed = SyncBaseManager.ListChanged(pending, gitChanges);
                 changed = await MarkPartialsAsync(pending, changed, cancellationToken);
+            }
+            else
+            {
+                local = await _manifest.ScanAsync(_paths.Workdir, cancellationToken);
+                if (status.IsReady)
+                {
+                    // The base is read with the rules of the working tree, see IFileManifestBuilder.BuildAsync.
+                    syncBase = await _manifest.ScanAsync(_paths.SyncBase, _paths.Workdir, cancellationToken);
+                    pending = await _base.SelectPendingAsync(DefaultFileManifestBuilder.Compare(syncBase, local), status, null, cancellationToken);
+                    changed = SyncBaseManager.ListChanged(pending, null);
+                    changed = await MarkPartialsAsync(pending, changed, cancellationToken);
+                }
             }
         }
 
         // The stored state is read only now, not before the scan: the scan may take long, and a patch sent or received
-        // meanwhile has stamped its time, which a state read up front would write back as it was.
+        // meanwhile has stamped its time, which a state read up front would write back as it was. With a Git base the
+        // hashes describe the files that differ from the commit, without a Git base the whole trees.
         var localHash = _hasher.ComputeHash(local);
         var baseHash = syncBase is null ? null : _hasher.ComputeHash(syncBase);
         var updated = await UpdateAsync(

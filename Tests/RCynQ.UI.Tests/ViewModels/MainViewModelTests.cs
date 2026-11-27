@@ -167,38 +167,54 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     /// <summary>
-    /// Verifies that coming back to the window reads the changed files again: an edit made in another program raises no
-    /// event, and the buttons of the tab depend on the list. Another tab in view leaves the reading until the tab is opened.
+    /// Verifies that a look the node made by itself (it watches the working tree) shows the changed files on the
+    /// Synchronization tab from the captured state, without asking the node to look again: that look would be told as
+    /// captured too, and the tab would ask forever. Another tab in view leaves the reading until the tab is opened.
     /// </summary>
     /// <returns>A task representing the test.</returns>
     [Fact]
-    public async Task Coming_Back_To_The_Window_Reads_The_Changes_Again()
+    public async Task A_Captured_State_Shows_The_Changes_Without_Another_Look()
     {
         _api.GetConfigAsync(Arg.Any<CancellationToken>()).Returns(TestData.Config(NodeRole.Workstation));
         _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(TestData.Status());
+        _api.GetStateSummaryAsync(Arg.Any<CancellationToken>()).Returns(TestData.Status());
         _api.GetUnsentCommitsAsync(Arg.Any<CancellationToken>()).Returns(TestData.UnsentCommits());
         var main = Create();
-        main.OnWindowActivated();
-        await _api.DidNotReceive().GetStateAsync(Arg.Any<CancellationToken>());
-
         await main.InitializeAsync();
         main.SelectedTab = main.Tabs.Single(tab => tab.Key == TabKey.Sync);
         await main.Sync.EnsureLoadedAsync();
         _api.ClearReceivedCalls();
 
-        main.OnWindowActivated();
-        await main.Sync.RefreshAsync();
-        await _api.Received().GetStateAsync(Arg.Any<CancellationToken>());
+        RaiseStateCaptured();
+
+        (await WaitUntilAsync(() => SummaryRequests() > 0)).Should().BeTrue("the tab on screen reads the captured state");
+        await main.Sync.EnsureLoadedAsync();
+        await _api.DidNotReceive().GetStateAsync(Arg.Any<CancellationToken>());
 
         main.SelectedTab = main.Tabs.Single(tab => tab.Key == TabKey.Overview);
         await main.Sync.EnsureLoadedAsync();
         _api.ClearReceivedCalls();
 
-        main.OnWindowActivated();
+        RaiseStateCaptured();
+        (await WaitUntilAsync(() => !main.Sync.IsCurrent)).Should().BeTrue("the tab out of view is marked as outdated");
         await _api.DidNotReceive().GetStateAsync(Arg.Any<CancellationToken>());
+
         await main.Sync.EnsureLoadedAsync();
-        await _api.Received().GetStateAsync(Arg.Any<CancellationToken>());
+        await _api.Received(1).GetStateAsync(Arg.Any<CancellationToken>());
     }
+
+    /// <summary>
+    /// Tells the view model that the node has looked at its working tree.
+    /// </summary>
+    private void RaiseStateCaptured()
+        => _events.StateCaptured += Raise.Event<EventHandler<StateCapturedEvent>>(new object(), new StateCapturedEvent(DateTimeOffset.UtcNow));
+
+    /// <summary>
+    /// Counts the requests of the summary of the state since the calls were last cleared.
+    /// </summary>
+    /// <returns>The number of requests.</returns>
+    private int SummaryRequests()
+        => _api.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IServiceApiClient.GetStateSummaryAsync));
 
     /// <summary>
     /// Verifies that without a configuration file the setup is shown and no service is started.

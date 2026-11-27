@@ -529,6 +529,28 @@ public sealed partial class GitRepositoryService : IGitRepositoryService
     }
 
     /// <inheritdoc />
+    public async Task<GitHeadState?> TryReadHeadAsync(string directory, CancellationToken cancellationToken = default)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return null;
+        }
+
+        // Three answers, one per line: "true" inside a working tree, the commit, and the full name of the branch ("HEAD"
+        // when detached). Without a commit the command fails as a whole.
+        var result = await _git.RunAsync(new[] { "rev-parse", "--is-inside-work-tree", "HEAD", "--symbolic-full-name", "HEAD" }, directory, cancellationToken: cancellationToken);
+        var lines = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (result.ExitCode != 0 || lines.Length != 3 || lines[0] != "true" || !GitNames.IsCommit(lines[1]))
+        {
+            return null;
+        }
+
+        const string BRANCH_PREFIX = "refs/heads/";
+        var branch = lines[2].StartsWith(BRANCH_PREFIX, StringComparison.Ordinal) ? lines[2][BRANCH_PREFIX.Length..] : null;
+        return new GitHeadState(lines[1], branch);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<GitPathChange>> GetChangedPathsAsync(string directory, string fromCommit, string toCommit, CancellationToken cancellationToken = default)
     {
         Guard.NotBlank(directory, nameof(directory));
@@ -736,34 +758,25 @@ public sealed partial class GitRepositoryService : IGitRepositoryService
 
     /// <inheritdoc />
     public async Task<IReadOnlyCollection<string>> GetChangedSinceAsync(string directory, string commit, CancellationToken cancellationToken = default)
-    {
-        Guard.NotBlank(directory, nameof(directory));
-        ValidateTreeish(commit);
-        var changed = await RunWorkingTreeDiffAsync(new[] { "diff", "--name-only", "--relative", "--no-renames", "--no-ext-diff", "-z", commit, "--" }, directory, cancellationToken);
-        EnsureSuccess(changed, "git diff");
-        var untracked = await _git.RunInWorkingTreeAsync(
-            new[] { "ls-files", "--others", "--exclude-standard", "-z" },
-            directory,
-            cancellationToken: cancellationToken);
-        EnsureSuccess(untracked, "git ls-files");
-
-        return (changed.StandardOutput + "\0" + untracked.StandardOutput)
-            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
-            .Select(path => path.Replace('\\', '/'))
-            .ToHashSet(StringComparer.Ordinal);
-    }
+        => (await GetChangedFilesSinceAsync(directory, commit, cancellationToken)).Keys.ToHashSet(StringComparer.Ordinal);
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, ChangeKind>> GetChangedFilesSinceAsync(string directory, string commit, CancellationToken cancellationToken = default)
     {
         Guard.NotBlank(directory, nameof(directory));
         ValidateTreeish(commit);
-        var changed = await RunWorkingTreeDiffAsync(new[] { "diff", "--name-status", "--relative", "--no-renames", "--no-ext-diff", "-z", commit, "--" }, directory, cancellationToken);
-        EnsureSuccess(changed, "git diff");
-        var untracked = await _git.RunInWorkingTreeAsync(
+
+        // Both only read the working tree, so they run side by side: a look that runs on every change waits for one of them.
+        var diff = RunWorkingTreeDiffAsync(new[] { "diff", "--name-status", "--relative", "--no-renames", "--no-ext-diff", "-z", commit, "--" }, directory, cancellationToken);
+        var others = _git.RunInWorkingTreeAsync(
             new[] { "ls-files", "--others", "--exclude-standard", "-z" },
             directory,
             cancellationToken: cancellationToken);
+        await Task.WhenAll(diff, others);
+
+        var changed = await diff;
+        EnsureSuccess(changed, "git diff");
+        var untracked = await others;
         EnsureSuccess(untracked, "git ls-files");
 
         var result = new Dictionary<string, ChangeKind>(StringComparer.Ordinal);

@@ -44,7 +44,7 @@ Na Workstation e no Origin, instale o Git e verifique-o: `git --version`.
 
 Use um pacote limpo para cada computador. Não copie uma pasta onde o RCynQ já foi executado: as suas pastas `config` e `data` são a identidade desse nó.
 
-**Versões novas.** Alguns segundos depois do arranque e depois uma vez por dia, o RCynQ lê a lista de versões publicadas no seu site. Quando sai uma versão mais recente, um aviso na janela oferece **Abrir o site** (as transferências do projeto) ou **Não lembrar esta versão**; uma versão posterior volta a ser oferecida. Nada é transferido nem instalado sozinho, e nada sobre si ou os seus nós é enviado. **Definições → Atualizações** mostra o resultado da última verificação, verifica a pedido e desliga as verificações.
+**Versões novas.** Alguns segundos depois do arranque e depois uma vez por dia, o RCynQ lê a lista de versões publicadas no seu site. Quando sai uma versão mais recente, um aviso na janela oferece **Abrir o site** (as transferências do projeto) ou **Não lembrar esta versão**; uma versão posterior volta a ser oferecida. A cruz à direita fecha o aviso até ao próximo arranque. Nada é transferido nem instalado sozinho, e nada sobre si ou os seus nós é enviado. **Definições → Atualizações** mostra o resultado da última verificação, verifica a pedido e desliga as verificações.
 
 ## 3. Escolher como o nó aceita ligações
 

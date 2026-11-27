@@ -132,6 +132,29 @@ public abstract partial class PageViewModelBase : ObservableObject
     /// <returns>A task that completes when the page shows data at least as new as this call.</returns>
     public Task RefreshAsync()
     {
+        OnRefreshRequested();
+        return ScheduleRefreshAsync();
+    }
+
+    /// <summary>
+    /// Called when the full data of the page is asked for (<see cref="RefreshAsync"/>, <see cref="ReloadAsync"/>,
+    /// <see cref="EnsureLoadedAsync"/>), before the round that serves the request runs.
+    /// </summary>
+    /// <remarks>
+    /// A page that can also be refreshed in a lighter way (<see cref="ScheduleRefreshAsync"/>) notes here that the next round
+    /// must load everything.
+    /// </remarks>
+    protected virtual void OnRefreshRequested()
+    {
+    }
+
+    /// <summary>
+    /// Runs a round of <see cref="LoadAsync"/> like <see cref="RefreshAsync"/>, without telling <see cref="OnRefreshRequested"/>:
+    /// for a lighter refresh the page has set up itself.
+    /// </summary>
+    /// <returns>A task that completes when the page shows data at least as new as this call.</returns>
+    protected Task ScheduleRefreshAsync()
+    {
         if (_refresh is { IsCompleted: false })
         {
             _refreshAgain = true;

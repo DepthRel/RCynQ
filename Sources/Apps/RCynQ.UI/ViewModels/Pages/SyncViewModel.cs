@@ -85,6 +85,12 @@ public sealed partial class SyncViewModel : PageViewModelBase, IChangedFolderOwn
     /// <summary>The role of the node; <see langword="null"/> until the first refresh.</summary>
     private NodeRole? _role;
 
+    /// <summary>
+    /// Whether the full state was asked for since the last load, so the next load asks the node to look at the working tree
+    /// instead of reading the state it has just captured; see <see cref="ShowCapturedAsync"/>.
+    /// </summary>
+    private bool _fullWanted;
+
     /// <summary>Whether the rows of the changed files were made with the changes revertible, to make them again when that changes.</summary>
     private bool _listedRevertible;
 
@@ -300,10 +306,35 @@ public sealed partial class SyncViewModel : PageViewModelBase, IChangedFolderOwn
         null => "—"
     };
 
+    /// <summary>
+    /// Shows the state the node has just captured (it watches the working tree and tells when it looked at it), without
+    /// asking it to look again; a full refresh asked for meanwhile still looks.
+    /// </summary>
+    /// <remarks>
+    /// Never asks for the full state by itself: that look would be told as captured too, and the page would ask again and
+    /// again.
+    /// </remarks>
+    /// <returns>A task that completes when the page shows that state.</returns>
+    public Task ShowCapturedAsync() => ScheduleRefreshAsync();
+
+    /// <inheritdoc />
+    protected override void OnRefreshRequested() => _fullWanted = true;
+
     /// <inheritdoc />
     protected override Task<bool> LoadAsync() => RunQuietAsync(async () =>
     {
-        var status = await _api.GetStateAsync();
+        // Taken before the first request: a refresh asked for meanwhile decides for itself in the next round.
+        var full = _fullWanted;
+        _fullWanted = false;
+
+        var status = full ? await _api.GetStateAsync() : await _api.GetStateSummaryAsync();
+        if (status.IsPreliminary)
+        {
+            // The node has not looked at this working tree yet (a repository was just switched to); it looks now and tells
+            // when it is done, so the page keeps what it shows until then.
+            return;
+        }
+
         _role = status.Role;
         RoleText = status.Role.ToString();
         _lastSync = new[] { status.State.LastSentAtUtc, status.State.LastReceivedAtUtc }.Max();

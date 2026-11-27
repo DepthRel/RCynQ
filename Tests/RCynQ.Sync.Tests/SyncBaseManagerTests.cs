@@ -214,6 +214,41 @@ public sealed class SyncBaseManagerTests : IDisposable
     }
 
     /// <summary>
+    /// Verifies that a look with a Git base, which reads only the files Git reports, decides about them as a scan of the
+    /// whole trees would: a tracked file in a folder a <c>.gitignore</c> leaves out is listed as changed but is not sent,
+    /// and the hashes describe the changed files only.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task A_Look_With_A_Git_Base_Reads_Only_The_Changed_Files_And_Keeps_The_Rules()
+    {
+        if (!await GitAvailableAsync())
+        {
+            return;
+        }
+
+        SyncFixture.Write(_fixture.WorkstationWork, "generated/out.txt", "tracked before it was ignored\n");
+        await InitAsync(_fixture.WorkstationWork);
+        await RunAsync(_fixture.WorkstationWork, "update-ref", "refs/remotes/rcynq/main", "HEAD");
+        SyncFixture.Write(_fixture.WorkstationWork, ".gitignore", "generated/\n");
+        await CommitAsync(_fixture.WorkstationWork, ".gitignore");
+        await RunAsync(_fixture.WorkstationWork, "update-ref", "refs/remotes/rcynq/main", "HEAD");
+        var tracker = _fixture.CreateTracker(_fixture.WorkstationNode);
+        var clean = await tracker.CaptureAsync();
+
+        SyncFixture.Write(_fixture.WorkstationWork, "generated/out.txt", "rebuilt\n");
+        SyncFixture.Write(_fixture.WorkstationWork, "a.txt", "edited\n");
+        SyncFixture.Write(_fixture.WorkstationWork, "new/c.txt", "added\n");
+        var edited = await tracker.CaptureAsync();
+
+        clean.PendingChanges.Should().BeEmpty();
+        edited.PendingChanges.Select(change => (change.Kind, change.Path)).Should().Equal((ChangeKind.Modified, "a.txt"), (ChangeKind.Added, "new/c.txt"));
+        edited.ChangedFiles.Select(file => file.Path).Should().Equal("a.txt", "generated/out.txt", "new/c.txt");
+        edited.State.LocalStateHash.Should().NotBe(clean.State.LocalStateHash);
+        edited.State.SyncBaseHash.Should().NotBe(clean.State.SyncBaseHash, "the base side of the changed files is described");
+    }
+
+    /// <summary>
     /// Verifies that a record of a delivered file is only trusted while the base still holds what was recorded.
     /// </summary>
     /// <returns>A task representing the test.</returns>

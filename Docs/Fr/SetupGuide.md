@@ -44,7 +44,7 @@ Sur la Workstation et l'Origin, installez Git et vérifiez-le : `git --version`.
 
 Utilisez un paquet propre pour chaque ordinateur. Ne copiez pas un dossier dans lequel RCynQ a déjà tourné : ses dossiers `config` et `data` sont l'identité de ce nœud.
 
-**Nouvelles versions.** Quelques secondes après le démarrage, puis une fois par jour, RCynQ lit la liste des versions publiées sur son site. Quand une version plus récente sort, un bandeau dans la fenêtre propose **Ouvrir le site** (les téléchargements du projet) ou **Ne plus me rappeler cette version** ; une version ultérieure est de nouveau proposée. Rien n'est téléchargé ni installé de lui-même, et rien sur vous ni sur vos nœuds n'est envoyé. **Réglages → Mises à jour** montre le résultat de la dernière vérification, vérifie à la demande et désactive les vérifications.
+**Nouvelles versions.** Quelques secondes après le démarrage, puis une fois par jour, RCynQ lit la liste des versions publiées sur son site. Quand une version plus récente sort, un bandeau dans la fenêtre propose **Ouvrir le site** (les téléchargements du projet) ou **Ne plus me rappeler cette version** ; une version ultérieure est de nouveau proposée. La croix à droite ferme le bandeau jusqu'au prochain démarrage. Rien n'est téléchargé ni installé de lui-même, et rien sur vous ni sur vos nœuds n'est envoyé. **Réglages → Mises à jour** montre le résultat de la dernière vérification, vérifie à la demande et désactive les vérifications.
 
 ## 3. Choisir comment le nœud accepte les connexions
 

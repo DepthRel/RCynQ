@@ -223,6 +223,18 @@ public interface IGitRepositoryService
     Task<string?> GetHeadCommitAsync(string directory, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads the commit of HEAD and the checked out branch with a single git command, for a look that runs often.
+    /// </summary>
+    /// <param name="directory">The working tree.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>
+    /// The state, or <see langword="null"/> when it cannot be read that way: the directory is no working tree or HEAD has no
+    /// commit yet. The caller then asks with <see cref="IsWorkTreeAsync"/> and <see cref="GetHeadCommitAsync"/>, which tell
+    /// these cases apart.
+    /// </returns>
+    Task<GitHeadState?> TryReadHeadAsync(string directory, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Lists the files that differ between two commits.
     /// </summary>
     /// <param name="directory">The working tree, which is the root of the repository.</param>
