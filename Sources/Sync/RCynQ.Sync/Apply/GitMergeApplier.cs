@@ -2,6 +2,7 @@ using RCynQ.Core.Abstractions.Patches;
 using RCynQ.Core.Abstractions.Storage;
 using RCynQ.Core.Enums;
 using RCynQ.Core.Exceptions;
+using RCynQ.Core.IO;
 using RCynQ.Core.Patches;
 using RCynQ.Core.Validation;
 using RCynQ.Localization;
@@ -116,26 +117,8 @@ public sealed class GitMergeApplier
         }
         finally
         {
-            DeleteQuietly(scratch);
-        }
-    }
-
-    /// <summary>
-    /// Removes the temporary directory of a merge.
-    /// </summary>
-    /// <param name="directory">The directory.</param>
-    private static void DeleteQuietly(string directory)
-    {
-        try
-        {
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, recursive: true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Temporary data of the node; the next cleanup removes it.
+            // Temporary data of the node; a failure is left to the cleanup of the temporary data.
+            DirectoryRemoval.TryDelete(scratch);
         }
     }
 }

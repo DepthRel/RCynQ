@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using RCynQ.Core.Abstractions.Storage;
 using RCynQ.Core.Enums;
 using RCynQ.Core.Exceptions;
+using RCynQ.Core.IO;
 using RCynQ.Core.State;
 using RCynQ.Core.Validation;
 using RCynQ.Git.Commands;
@@ -103,7 +104,8 @@ public sealed partial class GitPatchFileService : IGitPatchFileService
         }
         finally
         {
-            DeleteQuietly(staging);
+            // The objects Git wrote there are read-only; a failure is left to the cleanup of the temporary data.
+            DirectoryRemoval.TryDelete(staging);
         }
     }
 
@@ -193,7 +195,7 @@ public sealed partial class GitPatchFileService : IGitPatchFileService
         }
         finally
         {
-            DeleteQuietly(staging);
+            DirectoryRemoval.TryDelete(staging);
         }
     }
 
@@ -280,25 +282,6 @@ public sealed partial class GitPatchFileService : IGitPatchFileService
         var list = Path.Combine(staging, "paths");
         await File.WriteAllTextAsync(list, string.Join('\0', paths.Select(path => ":(literal)" + path)), new UTF8Encoding(false), cancellationToken);
         return list;
-    }
-
-    /// <summary>
-    /// Deletes a temporary directory, ignoring failures.
-    /// </summary>
-    /// <param name="path">The directory.</param>
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-            {
-                Directory.Delete(path, recursive: true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Temporary data; best effort cleanup.
-        }
     }
 
     /// <summary>

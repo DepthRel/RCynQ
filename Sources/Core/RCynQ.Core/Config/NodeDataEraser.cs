@@ -1,4 +1,5 @@
 using RCynQ.Core.Abstractions.Storage;
+using RCynQ.Core.IO;
 
 namespace RCynQ.Core.Config;
 
@@ -122,37 +123,7 @@ public sealed class NodeDataEraser : INodeDataEraser
             return;
         }
 
-        if (!Directory.Exists(path))
-        {
-            return;
-        }
-
-        try
-        {
-            Directory.Delete(path, recursive: true);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            ClearReadOnly(new DirectoryInfo(path));
-            Directory.Delete(path, recursive: true);
-        }
-    }
-
-    /// <summary>
-    /// Makes every file and folder below a folder writable.
-    /// </summary>
-    /// <param name="folder">The folder.</param>
-    private static void ClearReadOnly(DirectoryInfo folder)
-    {
-        foreach (var item in folder.EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
-        {
-            if (item.Attributes.HasFlag(FileAttributes.ReadOnly))
-            {
-                item.Attributes &= ~FileAttributes.ReadOnly;
-            }
-        }
-
-        folder.Attributes &= ~FileAttributes.ReadOnly;
+        DirectoryRemoval.Delete(path);
     }
 
     /// <summary>

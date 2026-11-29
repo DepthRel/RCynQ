@@ -4,6 +4,7 @@ using RCynQ.Core.Api;
 using RCynQ.Core.Config;
 using RCynQ.Core.Enums;
 using RCynQ.Core.Exceptions;
+using RCynQ.Core.IO;
 using RCynQ.Core.Patches;
 using RCynQ.Git.Hashing;
 using RCynQ.Localization;
@@ -399,7 +400,8 @@ public sealed class PartialChangeService
         {
             foreach (var old in Directory.GetDirectories(root).Where(directory => Directory.GetCreationTimeUtc(directory) < cutoff.UtcDateTime))
             {
-                DeleteQuietly(old);
+                // A tool may still hold a file; the folder goes with a later diff.
+                DirectoryRemoval.TryDelete(old);
             }
         }
 
@@ -447,27 +449,6 @@ public sealed class PartialChangeService
         }
 
         return file;
-    }
-
-    /// <summary>
-    /// Removes a folder with everything in it, leaving it when a tool still holds a file.
-    /// </summary>
-    /// <param name="directory">The folder.</param>
-    private static void DeleteQuietly(string directory)
-    {
-        try
-        {
-            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
-            {
-                File.SetAttributes(file, FileAttributes.Normal);
-            }
-
-            Directory.Delete(directory, recursive: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // A tool may still hold a file; the folder goes with a later diff.
-        }
     }
 
     /// <summary>

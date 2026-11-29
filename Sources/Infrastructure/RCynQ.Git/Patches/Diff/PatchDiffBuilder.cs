@@ -3,6 +3,7 @@ using RCynQ.Core.Abstractions.Patches;
 using RCynQ.Core.Abstractions.Paths;
 using RCynQ.Core.Abstractions.Storage;
 using RCynQ.Core.Enums;
+using RCynQ.Core.IO;
 using RCynQ.Core.Patches;
 
 namespace RCynQ.Git.Patches.Diff;
@@ -115,30 +116,8 @@ public sealed class PatchDiffBuilder : IPatchDiffBuilder
         }
         finally
         {
-            TryDelete(staging);
-        }
-    }
-
-    /// <summary>
-    /// Deletes a temporary directory, ignoring failures.
-    /// </summary>
-    /// <param name="path">The directory.</param>
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-            {
-                Directory.Delete(path, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-            // Temporary staging data; best effort cleanup.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Temporary staging data; best effort cleanup.
+            // A copied file keeps its read-only mark; a failure is left to the cleanup of the temporary data.
+            DirectoryRemoval.TryDelete(staging);
         }
     }
 }

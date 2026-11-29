@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using FluentAssertions;
+using RCynQ.Core.Abstractions.Storage;
+using RCynQ.Core.Config;
 using RCynQ.Core.Enums;
 using RCynQ.Git.Commands;
 using RCynQ.Git.Patches.Files;
@@ -80,6 +82,32 @@ public sealed class GitPatchFileServiceTests : IDisposable
         await _service.BuildAsync(_repo.Path, commit, new[] { "a.txt", "new.txt" });
 
         HashGitDirectory().Should().Equal(before);
+    }
+
+    /// <summary>
+    /// Verifies that building a patch with a new file leaves no temporary folder behind: Git writes the object of the new
+    /// file there read-only, which a plain delete could not remove on Windows.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task Build_Leaves_No_Temporary_Folder()
+    {
+        if (!await GitIntegrationTests.GitAvailableAsync())
+        {
+            return;
+        }
+
+        using var data = new TempDirectory();
+        var appData = new FixedAppData(AppDataPaths.FromRoot(data.Path));
+        var service = new GitPatchFileService(_git, appData);
+        var commit = await CommitAsync(("a.txt", "one\n"));
+        _repo.Write("a.txt", "two\n");
+        _repo.Write("new.txt", "three\n");
+
+        var patch = await service.BuildAsync(_repo.Path, commit, new[] { "a.txt", "new.txt" });
+
+        patch.Should().NotBeEmpty();
+        Directory.EnumerateFileSystemEntries(appData.Create().TempDirectory).Should().BeEmpty();
     }
 
     /// <summary>
@@ -605,5 +633,27 @@ public sealed class GitPatchFileServiceTests : IDisposable
             .Order(StringComparer.Ordinal)
             .Select(file => $"{Path.GetRelativePath(root, file)}={Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))}")
             .ToArray();
+    }
+
+    /// <summary>
+    /// Data directories of a node at a fixed place.
+    /// </summary>
+    private sealed class FixedAppData : IAppDataFactory
+    {
+        /// <summary>The directories.</summary>
+        private readonly AppDataPaths _paths;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FixedAppData"/> class.
+        /// </summary>
+        /// <param name="paths">The directories.</param>
+        public FixedAppData(AppDataPaths paths) => _paths = paths;
+
+        /// <inheritdoc />
+        public AppDataPaths Create()
+        {
+            Directory.CreateDirectory(_paths.TempDirectory);
+            return _paths;
+        }
     }
 }

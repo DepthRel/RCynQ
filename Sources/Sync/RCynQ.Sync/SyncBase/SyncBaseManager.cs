@@ -324,7 +324,7 @@ public sealed class SyncBaseManager
     /// Lists every file that differs from the Git commit: the pending changes, and the files the peer already has but that are not
     /// committed yet.
     /// </summary>
-    /// <param name="pending">The pending changes, see <see cref="SelectPendingAsync"/>.</param>
+    /// <param name="pending">The pending changes, see <see cref="SelectPendingAsync(IReadOnlyList{Core.Patches.FileChange}, SyncBaseStatus, CancellationToken)"/>.</param>
     /// <param name="syncBase">The status returned by <see cref="EnsureAsync"/>.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The files ordered by path (ordinal); without Git only the pending changes.</returns>
@@ -380,7 +380,7 @@ public sealed class SyncBaseManager
     /// Chooses the changes of a patch: the pending changes among the requested files, and for the requested files the peer already
     /// has, the change that sends the same version once more.
     /// </summary>
-    /// <param name="pending">The pending changes, see <see cref="SelectPendingAsync"/>.</param>
+    /// <param name="pending">The pending changes, see <see cref="SelectPendingAsync(IReadOnlyList{Core.Patches.FileChange}, SyncBaseStatus, CancellationToken)"/>.</param>
     /// <param name="syncBase">The status returned by <see cref="EnsureAsync"/>; must be ready.</param>
     /// <param name="paths">The relative paths to send, or <see langword="null"/> for every changed file. Unknown paths are ignored.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>

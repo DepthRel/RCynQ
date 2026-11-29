@@ -159,6 +159,27 @@ public sealed class DataRetentionServiceTests : IDisposable
     }
 
     /// <summary>
+    /// Verifies that an old temporary folder with read-only files in it (the objects and packs Git writes so) is removed,
+    /// which a plain delete cannot do on Windows, and so is an old read-only file.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task Old_Temporary_Data_Is_Removed_Even_When_Read_Only()
+    {
+        var folder = Path.Combine(_paths.TempDirectory, "patch-file-left");
+        var gitObject = WriteAged(Path.Combine(folder, "objects", "8d", "7274abaa443cb50a542125a2fe92c0fa22358f"), "object", days: 30);
+        var loose = WriteAged(Path.Combine(_paths.TempDirectory, "old.bundle"), "bundle", days: 30);
+        File.SetAttributes(gitObject, FileAttributes.ReadOnly);
+        File.SetAttributes(loose, FileAttributes.ReadOnly);
+
+        var report = await _service.CleanAsync(TimeSpan.FromDays(10));
+
+        report.TemporaryItems.Should().Be(2);
+        Directory.Exists(folder).Should().BeFalse();
+        File.Exists(loose).Should().BeFalse();
+    }
+
+    /// <summary>
     /// Verifies that stored data of a patch nobody knows any more is removed once it is old.
     /// </summary>
     /// <returns>A task representing the test.</returns>

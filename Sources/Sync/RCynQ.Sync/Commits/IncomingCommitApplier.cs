@@ -4,6 +4,7 @@ using RCynQ.Core.Abstractions.Storage;
 using RCynQ.Core.Config;
 using RCynQ.Core.Enums;
 using RCynQ.Core.Exceptions;
+using RCynQ.Core.IO;
 using RCynQ.Core.Patches;
 using RCynQ.Git.Commits;
 using RCynQ.Git.Repository;
@@ -227,7 +228,8 @@ public sealed class IncomingCommitApplier
         }
         finally
         {
-            DeleteQuietly(temp);
+            // Git writes packs read-only; a failure is left to the cleanup of the temporary data.
+            DirectoryRemoval.TryDelete(temp);
         }
     }
 
@@ -352,30 +354,5 @@ public sealed class IncomingCommitApplier
         await using var source = await _storage.OpenContentAsync(patchId, sha256, cancellationToken);
         await using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
         await source.CopyToAsync(target, cancellationToken);
-    }
-
-    /// <summary>
-    /// Deletes a temporary folder, ignoring failures.
-    /// </summary>
-    /// <param name="directory">The folder.</param>
-    private static void DeleteQuietly(string directory)
-    {
-        try
-        {
-            if (Directory.Exists(directory))
-            {
-                // Git writes packs read-only, and Windows refuses to delete a read-only file.
-                foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
-                {
-                    File.SetAttributes(file, FileAttributes.Normal);
-                }
-
-                Directory.Delete(directory, recursive: true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Temporary data of the node; the next cleanup removes it.
-        }
     }
 }

@@ -3,6 +3,7 @@ using RCynQ.Core.Abstractions.Storage;
 using RCynQ.Core.Api;
 using RCynQ.Core.Config;
 using RCynQ.Core.Enums;
+using RCynQ.Core.IO;
 using RCynQ.Git.Paths;
 using RCynQ.Sync.Locking;
 using RCynQ.Sync.Security;
@@ -309,8 +310,9 @@ public sealed class DataRetentionService
                     return 0;
                 }
 
+                // What Git wrote there (objects, packs) is read-only, which a plain delete cannot remove on Windows.
                 var size = directory.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true }).Sum(file => file.Length);
-                directory.Delete(recursive: true);
+                DirectoryRemoval.Delete(path);
                 return size;
             }
 
@@ -321,6 +323,11 @@ public sealed class DataRetentionService
             }
 
             var length = file.Length;
+            if (file.LinkTarget is null && file.IsReadOnly)
+            {
+                file.IsReadOnly = false;
+            }
+
             file.Delete();
             return length;
         }
