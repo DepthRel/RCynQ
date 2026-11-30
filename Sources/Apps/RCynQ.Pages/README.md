@@ -58,10 +58,11 @@ around the main idea of RCynQ: code reaches a remote machine without a commit, d
 - The English text is written right in the HTML (the page reads fine without scripts); the other languages (Deutsch,
   Español, Français, Português, Русский) are tables in `assets/site.js`. A table must have every `data-t` key the
   English page has. Without scripts the language picker is hidden.
-- The language is chosen like in the application: the one the visitor picked before (kept in `localStorage`),
-  otherwise the first language of the browser the page speaks, otherwise English. The root page takes such a visitor
-  to the page of the language; a language page reached by its own address stays as it is, and the picker opens the
-  page of the chosen language.
+- English is the main language of the site: the root page is English, and the language of every page is the one
+  of its address (`/de/`, `/ru/`, …), whatever the browser says, as search engines expect. The picker changes the
+  language in place: the texts change and the address quietly becomes the one of the language page
+  (`history.replaceState`), so a copied link opens in the same language. The choice is kept in `localStorage`. A
+  language page carries the English texts as data (`#page-english`) for switching back to English.
 - Each language has a page of its own for search engines: `Scripts/Pages/build-pages.mjs` makes `<code>/index.html`
   from the tables when the page is published (the English page stays at the root), with the links between the
   languages (`hreflang`), the canonical address, `sitemap.xml` and `robots.txt`. The title and the description of a

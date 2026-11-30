@@ -1,7 +1,8 @@
 // Makes the published project page readable by search engines in every language: a page of its own for each language
 // of the tables in assets/site.js (<language>/index.html, the English page stays at the root), the links between the
 // languages (hreflang), the canonical address of each page, the description of the application for machines
-// (JSON-LD) in each language, sitemap.xml and robots.txt.
+// (JSON-LD) in each language, sitemap.xml and robots.txt. A language page also carries the English texts as data, so
+// the page can still switch languages in place.
 //
 //   node build-pages.mjs <the page folder> <the published folder> <the address of the site> [--disallow <path>]...
 //
@@ -98,6 +99,28 @@ function translate(html, table, language) {
   return result;
 }
 
+// The English table of the HTML: the inside of every element with data-t, the alt of every data-t-alt and the title.
+// A language page carries it as data, so the page can switch to English in place.
+function readEnglish(html) {
+  const table = { 'page.title': (html.match(/<title>([^<]*)<\/title>/) || [])[1] };
+  const pattern = /<([a-zA-Z][a-zA-Z0-9]*)\b[^>]*\sdata-t="([^"]+)"[^>]*>/g;
+  let match;
+  while ((match = pattern.exec(html)) !== null) {
+    const element = findElement(html, match.index, match[1]);
+    if (!Object.prototype.hasOwnProperty.call(table, match[2])) { table[match[2]] = html.slice(element.openEnd, element.closeStart); }
+  }
+  for (const tag of html.matchAll(/<[^>]*\sdata-t-alt="([^"]+)"[^>]*>/g)) {
+    table[tag[1]] = (tag[0].match(/\salt="([^"]*)"/) || [])[1] || '';
+  }
+  return table;
+}
+
+// The English table as a data block: not a script that runs, so the security policy of the page lets it be; "<" is
+// written as \u003c so no text in it can end the block.
+function englishBlock(table, eol) {
+  return '  <script type="application/json" id="page-english">' + JSON.stringify(table).replace(/</g, '\\u003c') + '</script>' + eol;
+}
+
 // A text in an attribute: the tables hold HTML, so only the quote and the angle brackets need care.
 function escapeAttribute(text) {
   return String(text).replace(/<[^>]*>/g, '').replace(/&(?![a-zA-Z#0-9]+;)/g, '&amp;').replace(/"/g, '&quot;');
@@ -176,6 +199,7 @@ const english = {
   'page.title': (source.match(/<title>([^<]*)<\/title>/) || [])[1],
   'page.description': (source.match(/<meta name="description" content="([^"]*)"/) || [])[1]
 };
+const englishTable = readEnglish(source);
 const languages = ['en'].concat(Object.keys(texts));
 const pages = languages.map((language) => ({
   language,
@@ -193,6 +217,8 @@ pages.forEach((page) => {
     html = translate(source, table, page.language);
     html = html.replace(/\/blob\/main\/Docs\/En\//g, '/blob/main/Docs/' + folder + '/');
     html = writeHead(moveDown(html), page, pages, options.site, table, version);
+    const eol = html.includes('\r\n') ? '\r\n' : '\n';
+    html = html.replace(/<\/head>/, englishBlock(englishTable, eol) + '</head>');
     mkdirSync(join(options.target, page.language), { recursive: true });
     writeFileSync(join(options.target, page.language, 'index.html'), html);
   }

@@ -483,6 +483,13 @@
   var english = { 'page.title': document.title, 'nav.language': 'Language', 'dl.version': 'version ', 'dl.for': 'Download for ' };
   var nodes = document.querySelectorAll('[data-t]');
   nodes.forEach(function (node) { english[node.getAttribute('data-t')] = node.innerHTML; });
+  // A language page carries the English table as data (Scripts/Pages/build-pages.mjs), since its HTML speaks another
+  // language; switching it to English in place needs the English words.
+  var embedded = document.getElementById('page-english');
+  if (embedded) {
+    var data = JSON.parse(embedded.textContent);
+    Object.keys(data).forEach(function (key) { english[key] = data[key]; });
+  }
   texts.en = english;
 
   var language = 'en';
@@ -539,11 +546,27 @@
     }
   }
 
-  // The page of each language lies in a folder of its own, made by Scripts/Pages/build-pages.mjs when the page is
-  // published; the English one is the root. data-root of the language picker says how far the root is.
+  // Each language has a page of its own for search engines (Scripts/Pages/build-pages.mjs makes them when the page
+  // is published; the English one is the root), but a visitor switches languages in place: the texts change and the
+  // address quietly becomes the one of the language, with no page loaded. The addresses of the site's own files are
+  // made absolute first, so they keep working whatever the address says.
   var picker = document.querySelector('.lang');
-  var root = (picker && picker.getAttribute('data-root')) || '';
+  var rootUrl = new URL((picker && picker.getAttribute('data-root')) || './', window.location.href).href;
   var pageLanguage = document.documentElement.lang || 'en';
+  if (picker) {
+    picker.setAttribute('data-root', rootUrl);
+  }
+  document.querySelectorAll('a[href]').forEach(function (link) {
+    var href = link.getAttribute('href');
+    if (href.charAt(0) !== '#' && !/^[a-z][a-z0-9+.\-]*:/i.test(href)) {
+      link.setAttribute('href', link.href);
+    }
+  });
+
+  // The address of the page of a language, keeping what follows ? and #.
+  function addressOf(code) {
+    return rootUrl + (code === 'en' ? '' : code + '/') + window.location.search + window.location.hash;
+  }
   var showPicker = picker && languages ? languages.mountPicker(picker, switchTo) : function () { };
 
   function apply(next) {
@@ -558,34 +581,32 @@
     }
     showPicker(language);
     showDownloads();
+    if (window.location.href !== addressOf(language)) {
+      try { window.history.replaceState(window.history.state, '', addressOf(language)); } catch (e) { /* the address stays */ }
+    }
   }
 
-  // A chosen language opens its own page; the page fades out first, so the switch reads as one change rather than a
-  // flicker. Coming back to this page from the history shows it whole again.
+  // A chosen language fades the page out and back in, so the switch reads as one change rather than a flicker.
   function switchTo(next) {
-    if (next === language) {
-      return;
-    }
-    var address = root + (next === 'en' ? '' : next + '/') + window.location.hash;
+    var body = document.body;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      window.location.href = address;
+      apply(next);
       return;
     }
-    document.body.classList.add('switching');
-    window.setTimeout(function () { window.location.href = address; }, 160);
+    body.classList.add('switching');
+    window.setTimeout(function () {
+      apply(next);
+      body.classList.remove('switching');
+    }, 160);
   }
-  window.addEventListener('pageshow', function () { document.body.classList.remove('switching'); });
 
-  // The root page speaks English; a visitor whose language (chosen before, otherwise the one of the browser) has a
-  // page of its own is taken there. A language page reached by its own address stays as it is.
-  var wanted = languages ? languages.detect() : 'en';
-  if (pageLanguage === 'en' && wanted !== 'en' && texts[wanted]) {
-    window.location.replace(root + wanted + '/' + window.location.hash);
-  }
+  // The language of a page is the one of its address, and nothing overrides it: the root is English, the main
+  // language of the site, and a visitor changes the language with the picker. The address is what search engines
+  // and shared links rely on, so it always matches the text.
   apply(texts[pageLanguage] ? pageLanguage : 'en');
 
   // The latest release: the download buttons lead straight to its files.
-  fetch(root + 'updates.json', { cache: 'no-cache' })
+  fetch(rootUrl + 'updates.json', { cache: 'no-cache' })
     .then(function (response) { return response.ok ? response.json() : null; })
     .then(function (json) { if (json && typeof json === 'object') { release = json; showDownloads(); } })
     .catch(function () { /* the buttons keep leading to the releases page */ });
