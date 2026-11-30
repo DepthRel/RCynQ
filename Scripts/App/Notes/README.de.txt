@@ -14,4 +14,4 @@ Auf Workstation und Origin wird Git gebraucht, und auf jedem Knoten, der sich ü
 [macos] Der Build ist nicht von Apple signiert. Führen Sie vor dem ersten Start in diesem Ordner aus: xattr -dr com.apple.quarantine .
 [macos] Wenn macOS ihn trotzdem nicht startet, signieren Sie ihn auf diesem Mac: find . -type f \( -perm -u+x -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
 RCynQ ist freie Software unter der GNU GPL, Version 3 oder später (LICENSE.txt); die Komponenten anderer Autoren und ihre Lizenzen stehen in THIRD-PARTY-NOTICES.txt.
-Einrichtungsanleitung: https://github.com/DepthRel/RCynQ/blob/main/Docs/De/SetupGuide.md
+Einrichtungsanleitung: https://github.com/RCynQ/RCynQ/blob/main/Docs/De/SetupGuide.md

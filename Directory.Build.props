@@ -25,8 +25,8 @@
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <Version>0.2.5</Version>
     <!-- The page of the project; the installer shows it as the link of the program in the list of installed apps. -->
-    <PackageProjectUrl>https://depthrel.github.io/RCynQ/</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/DepthRel/RCynQ</RepositoryUrl>
+    <PackageProjectUrl>https://rcynq.github.io/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/RCynQ/RCynQ</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 

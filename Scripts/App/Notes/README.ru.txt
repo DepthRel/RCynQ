@@ -14,4 +14,4 @@ RCynQ {version} ({runtime}): Remote Code sYNchronization, Quick
 [macos] Сборка не подписана Apple. Перед первым запуском выполните в этой папке: xattr -dr com.apple.quarantine .
 [macos] Если macOS всё равно не запускает программу, подпишите её на этом Mac: find . -type f \( -perm -u+x -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
 RCynQ — свободная программа под лицензией GNU GPL версии 3 или более поздней (LICENSE.txt); компоненты других авторов и их лицензии перечислены в THIRD-PARTY-NOTICES.txt.
-Руководство по настройке: https://github.com/DepthRel/RCynQ/blob/main/Docs/Ru/SetupGuide.md
+Руководство по настройке: https://github.com/RCynQ/RCynQ/blob/main/Docs/Ru/SetupGuide.md

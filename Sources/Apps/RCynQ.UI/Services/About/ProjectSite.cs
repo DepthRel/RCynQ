@@ -9,7 +9,7 @@ public static class ProjectSite
     /// <summary>
     /// The address of the project page, ending with a slash.
     /// </summary>
-    public const string BASE_URL = "https://depthrel.github.io/RCynQ/";
+    public const string BASE_URL = "https://rcynq.github.io/";
 
     /// <summary>
     /// The part of the project page with the downloads of the latest release.
@@ -24,7 +24,7 @@ public static class ProjectSite
     /// <summary>
     /// The address of the source code.
     /// </summary>
-    public const string SOURCE_URL = "https://github.com/DepthRel/RCynQ";
+    public const string SOURCE_URL = "https://github.com/RCynQ/RCynQ";
 
     /// <summary>
     /// The address of the license text of RCynQ (GPL-3.0-or-later).

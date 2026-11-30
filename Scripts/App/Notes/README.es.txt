@@ -14,4 +14,4 @@ En la Workstation y el Origin hace falta Git, y en cada nodo que se conecte a un
 [macos] La compilación no está firmada por Apple. Antes del primer inicio ejecuta en esta carpeta: xattr -dr com.apple.quarantine .
 [macos] Si macOS sigue sin iniciarlo, fírmalo en este Mac: find . -type f \( -perm -u+x -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
 RCynQ es software libre bajo la GNU GPL, versión 3 o posterior (LICENSE.txt); los componentes de otros autores y sus licencias están en THIRD-PARTY-NOTICES.txt.
-Guía de configuración: https://github.com/DepthRel/RCynQ/blob/main/Docs/Es/SetupGuide.md
+Guía de configuración: https://github.com/RCynQ/RCynQ/blob/main/Docs/Es/SetupGuide.md

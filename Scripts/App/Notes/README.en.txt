@@ -14,4 +14,4 @@ Git is needed on the Workstation and the Origin, and an SSH client on every node
 [macos] The build is not signed by Apple. Before the first start run, in this folder: xattr -dr com.apple.quarantine .
 [macos] If macOS still refuses to start it, sign it on this Mac: find . -type f \( -perm -u+x -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
 RCynQ is free software under the GNU GPL, version 3 or later (LICENSE.txt); the components of other authors and their licenses are listed in THIRD-PARTY-NOTICES.txt.
-Setup guide: https://github.com/DepthRel/RCynQ/blob/main/Docs/En/SetupGuide.md
+Setup guide: https://github.com/RCynQ/RCynQ/blob/main/Docs/En/SetupGuide.md

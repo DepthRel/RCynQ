@@ -14,4 +14,4 @@ Git est nécessaire sur la Workstation et l'Origin, et un client SSH sur chaque 
 [macos] La version n'est pas signée par Apple. Avant le premier démarrage, lancez dans ce dossier : xattr -dr com.apple.quarantine .
 [macos] Si macOS refuse toujours de la lancer, signez-la sur ce Mac : find . -type f \( -perm -u+x -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
 RCynQ est un logiciel libre sous GNU GPL, version 3 ou ultérieure (LICENSE.txt) ; les composants d'autres auteurs et leurs licences sont listés dans THIRD-PARTY-NOTICES.txt.
-Guide d'installation : https://github.com/DepthRel/RCynQ/blob/main/Docs/Fr/SetupGuide.md
+Guide d'installation : https://github.com/RCynQ/RCynQ/blob/main/Docs/Fr/SetupGuide.md

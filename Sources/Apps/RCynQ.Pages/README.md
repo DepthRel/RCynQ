@@ -1,9 +1,9 @@
 # RCynQ.Pages
 
-The project page: <https://depthrel.github.io/RCynQ/>. Plain static files with no build step, published by GitHub Pages
-from this folder (`.github/workflows/pages.yml`) on every change in the `main` branch. The name is told as
-**R**emote **C**ode s**YN**chronization, **Q**uick, and the page is built around the main idea of RCynQ: code reaches a
-remote machine without a commit, directly or through Relays.
+The project page: <https://rcynq.github.io/>. Plain static files with no build step: `.github/workflows/pages.yml`
+copies this folder to `RCynQ/rcynq.github.io` on every change in the `main` branch, and GitHub Pages of that
+repository publishes it. The name is told as **R**emote **C**ode s**YN**chronization, **Q**uick, and the page is built
+around the main idea of RCynQ: code reaches a remote machine without a commit, directly or through Relays.
 
 | File | What for |
 |---|---|
@@ -14,10 +14,17 @@ remote machine without a commit, directly or through Relays.
 
 ## First publication
 
-1. Open the repository on GitHub: **Settings → Pages**.
-2. Under **Build and deployment** choose **Source: GitHub Actions**.
-3. Push a commit with this folder to `main` (or run the **Pages** workflow by hand on the **Actions** tab).
-4. A couple of minutes later the page opens at <https://depthrel.github.io/RCynQ/>.
+1. The public repository `RCynQ/rcynq.github.io`, created with **Add a README file** ticked, so that it has a `main`
+   branch. In its **Settings → Pages** keep **Deploy from a branch**, `main`, `/ (root)`.
+2. Make a key pair for it: `ssh-keygen -t ed25519 -C "rcynq pages" -f site-deploy-key`, and press Enter twice at the
+   passphrase prompts (the workflow cannot type one).
+3. In `RCynQ/rcynq.github.io`: **Settings → Deploy keys → Add deploy key**, the content of `site-deploy-key.pub`,
+   **Allow write access** ticked. The key writes to this one repository only.
+4. In `RCynQ/RCynQ`: **Settings → Secrets and variables → Actions → New repository secret** named `SITE_DEPLOY_KEY`,
+   the content of `site-deploy-key`. Delete both key files afterwards; a new pair replaces a lost one.
+5. In `RCynQ/RCynQ`: **Settings → Pages** stays unpublished: the page lives in `RCynQ/rcynq.github.io`.
+6. Run the **Pages** workflow by hand on the **Actions** tab (later every change of this folder in `main` runs it).
+7. A couple of minutes later the page opens at <https://rcynq.github.io/>.
 
 ## A new release
 
@@ -26,12 +33,12 @@ remote machine without a commit, directly or through Relays.
 
    ```json
    {
-     "windows": { "version": "X.Y.Z", "url": "https://github.com/DepthRel/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-setup.exe",
-                  "zip": "https://github.com/DepthRel/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-win-x64.zip" },
-     "linux":   { "version": "X.Y.Z", "url": "https://github.com/DepthRel/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-linux-x64.tar.gz",
-                  "deb": "https://github.com/DepthRel/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-linux-x64.deb" },
-     "macos":   { "version": "X.Y.Z", "url": "https://github.com/DepthRel/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-osx-arm64.tar.gz",
-                  "intel": "https://github.com/DepthRel/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-osx-x64.tar.gz" }
+     "windows": { "version": "X.Y.Z", "url": "https://github.com/RCynQ/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-setup.exe",
+                  "zip": "https://github.com/RCynQ/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-win-x64.zip" },
+     "linux":   { "version": "X.Y.Z", "url": "https://github.com/RCynQ/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-linux-x64.tar.gz",
+                  "deb": "https://github.com/RCynQ/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-linux-x64.deb" },
+     "macos":   { "version": "X.Y.Z", "url": "https://github.com/RCynQ/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-osx-arm64.tar.gz",
+                  "intel": "https://github.com/RCynQ/RCynQ/releases/download/X.Y.Z/RCynQ-X.Y.Z-osx-x64.tar.gz" }
    }
    ```
 3. Commit. Only after the release is published: an early `updates.json` sends every visitor to a 404.
@@ -44,7 +51,7 @@ remote machine without a commit, directly or through Relays.
   `macos-intel`; `data-umami-event-place`: `card` or `hero`, the button at the top, which `site.js` marks for the
   system of the visitor) and the `video` event of the "Video guides" links, which lead to the YouTube channel
   <https://www.youtube.com/@RCynQ> (`data-umami-event-place`: `header`, hidden on a phone, or `footer`). It counts
-  only on `depthrel.github.io`, keeps the part of the address after `#` and `?` out of its reports and skips browsers
+  only on `rcynq.github.io`, keeps the part of the address after `#` and `?` out of its reports and skips browsers
   that ask not to be tracked. The page pins what it may load with a `Content-Security-Policy`; there are no inline
   scripts or styles either.
 - The English text is written right in the HTML (the page reads fine without scripts); the other languages (Deutsch,

@@ -4,4 +4,4 @@ terms of the GNU General Public License, version 3 or (at your option) any later
 RCynQ comes WITHOUT ANY WARRANTY, to the extent permitted by law: see sections 15 and 16 of the license.
 
 RCynQ contains components of other authors under their own licenses; they are listed in THIRD-PARTY-NOTICES.txt in
-the installation folder. The source code of RCynQ: https://github.com/DepthRel/RCynQ
+the installation folder. The source code of RCynQ: https://github.com/RCynQ/RCynQ

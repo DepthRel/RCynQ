@@ -6,7 +6,7 @@ RCynQ est fourni SANS AUCUNE GARANTIE, dans la mesure permise par la loi : voir 
 licence.
 
 RCynQ contient des composants d'autres auteurs sous leurs propres licences ; ils sont listés dans
-THIRD-PARTY-NOTICES.txt dans le dossier d'installation. Le code source de RCynQ : https://github.com/DepthRel/RCynQ
+THIRD-PARTY-NOTICES.txt dans le dossier d'installation. Le code source de RCynQ : https://github.com/RCynQ/RCynQ
 
 Ci-dessous figure le texte original anglais de la licence : lui seul a valeur juridique. Traductions non officielles :
 https://www.gnu.org/licenses/translations.html

@@ -14,7 +14,7 @@
 ; The page of the project (PackageProjectUrl of Directory.Build.props): the link of the program in the list of
 ; installed apps.
 #ifndef RCynQUrl
-  #define RCynQUrl "https://depthrel.github.io/RCynQ/"
+  #define RCynQUrl "https://rcynq.github.io/"
 #endif
 #ifndef RCynQSource
   #define RCynQSource SourcePath + "..\..\artifacts\publish\win-x64"

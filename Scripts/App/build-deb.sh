@@ -48,7 +48,7 @@ mkdir -p "$root/usr/share/doc/rcynq"
 cat > "$root/usr/share/doc/rcynq/copyright" <<'COPYRIGHT'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: RCynQ
-Source: https://github.com/DepthRel/RCynQ
+Source: https://github.com/RCynQ/RCynQ
 
 Files: *
 Copyright: RCynQ contributors
@@ -119,8 +119,8 @@ cat > "$root/usr/share/metainfo/io.github.depthrel.RCynQ.metainfo.xml" <<METAINF
   </description>
   <launchable type="desktop-id">rcynq.desktop</launchable>
   <icon type="stock">rcynq</icon>
-  <url type="homepage">https://depthrel.github.io/RCynQ/</url>
-  <url type="vcs-browser">https://github.com/DepthRel/RCynQ</url>
+  <url type="homepage">https://rcynq.github.io/</url>
+  <url type="vcs-browser">https://github.com/RCynQ/RCynQ</url>
   <categories>
     <category>Development</category>
   </categories>
@@ -152,7 +152,7 @@ Installed-Size: $installed_size
 Depends: git, openssh-client, libicu76 | libicu74 | libicu72 | libicu70, libssl3t64 | libssl3, libfontconfig1, libx11-6, libice6, libsm6
 Section: devel
 Priority: optional
-Homepage: https://depthrel.github.io/RCynQ/
+Homepage: https://rcynq.github.io/
 Description: Deliver uncommitted code to a remote machine, directly or through a relay
  RCynQ (Remote Code sYNchronization, Quick) links the computer you work on with a computer that holds the Git
  repositories, even when the two cannot reach each other. Uncommitted edits travel as signed patches in either

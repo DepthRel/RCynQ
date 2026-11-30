@@ -87,8 +87,8 @@ public sealed class ProjectActionsTests
 
         await _dialogs.Received(1).OpenUriAsync(new Uri(ProjectSite.BASE_URL));
         await _dialogs.Received(1).OpenUriAsync(new Uri(ProjectSite.SOURCE_URL));
-        await _dialogs.Received(1).OpenUriAsync(new Uri("https://github.com/DepthRel/RCynQ/blob/main/LICENSE.txt"));
-        await _dialogs.Received(1).OpenUriAsync(new Uri("https://github.com/DepthRel/RCynQ/blob/main/THIRD-PARTY-NOTICES.txt"));
+        await _dialogs.Received(1).OpenUriAsync(new Uri("https://github.com/RCynQ/RCynQ/blob/main/LICENSE.txt"));
+        await _dialogs.Received(1).OpenUriAsync(new Uri("https://github.com/RCynQ/RCynQ/blob/main/THIRD-PARTY-NOTICES.txt"));
         about.Title.Should().Be("О программе RCynQ");
         about.Version.Should().Be("Версия " + AppInfo.Version);
     }
