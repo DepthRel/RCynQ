@@ -71,6 +71,10 @@ around the main idea of RCynQ: code reaches a remote machine without a commit, d
 - The description of the application for search engines and assistants is the JSON-LD block in the head
   (`SoftwareApplication`); the published pages get its description in their language, their address and the version
   of `updates.json`. It changes with what the application is: platforms, license, links.
+- The questions and answers (`faq.<n>.q`, `faq.<n>.a`) and the comparison with the alternatives (`cmp.*`) are
+  tables like the rest of the page. The published pages also carry the questions as a `FAQPage` for search
+  engines and assistants, in the language of the page. A new question is one more `faq.<n>` pair in the HTML and in
+  every table, numbered on from the last.
 - The documentation links in the footer lead to the documents in the language of the page by the `docs` table of
   `assets/languages.js`.
 - The "Benefits of RCynQ" section stays three cards by three: a new feature takes the place of a card or joins one, and carries

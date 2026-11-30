@@ -43,6 +43,62 @@ The repository sits in a closed network. Your computer is somewhere else, and th
 | Debian, Ubuntu | `RCynQ-<version>-linux-x64.deb` (`sudo apt install ./RCynQ-<version>-linux-x64.deb`) or the portable `.tar.gz` |
 | macOS | `RCynQ-<version>-osx-arm64.tar.gz` (Apple silicon) or `osx-x64` (Intel) |
 
+## RCynQ and the alternatives
+
+RCynQ is made for one job: a Git workflow through a chain of machines. When the job is simpler, one of these may be enough.
+
+| Tool | What it does | Through other machines | What it knows about Git | Choose it when |
+|---|---|---|---|---|
+| **RCynQ** | Sends uncommitted edits as a patch, brings branches back, can deliver commits | Yes, through one or more Relays that cannot read the traffic | Branches, commits, conflicts file by file, your own merge tool | The repository is in a closed network reachable only through other machines, and you want a normal Git workflow without throwaway commits |
+| rsync / scp | Copies files over SSH in one direction | Yes, through SSH jump hosts | Nothing: it overwrites files and sees no branches or conflicts | You need a one-off copy of files and nothing but SSH can be installed |
+| Syncthing | Keeps folders in sync between devices all the time | Yes, through relay servers that pass on encrypted data | Nothing: syncing a `.git` folder is risky, and a conflict leaves extra copies of files | You want ongoing sync of ordinary folders rather than a Git repository |
+| VS Code Remote-SSH | Edits files right on the remote machine | Yes, through ProxyJump | Works with Git on the remote machine as usual | You have SSH to the machine with the code and may install VS Code Server there; the code then never leaves it |
+| git format-patch / bundle | Packs changes or commits into a file | You carry the file yourself | All of Git, by hand | Changes are rare and you already have a convenient way to move files |
+
+Where RCynQ falls short: it has to be installed on every node of the chain, and it is a young project without a long track record.
+
+## Questions and answers
+
+### How do I get uncommitted code to a computer I cannot reach directly?
+
+Install RCynQ on your computer (the Workstation), on the computer with the repository (the Origin) and, if the two cannot see each other, on a machine both can reach (a Relay): a cloud VM, a bastion host, an office gateway. Send changes then delivers your edits as a patch, and Pull brings the current branch back, even into an empty folder. No commit or push is needed.
+
+### Who is RCynQ for?
+
+For developers whose repository lives in a closed network while they would rather work somewhere else, on their own laptop and in their usual editor. For example, when code may not go to an outside Git server and the machine with the repository is reachable only through a chain of RDP, VPN or jump hosts.
+
+### Can a Relay read my code?
+
+No. Traffic is encrypted end to end, so a Relay passes it on but cannot read it. A Relay holds no repository, and the keys of the nodes in its `authorized_keys` may only forward to the next node, not run commands.
+
+### Do I need access to a Git server or rights to push?
+
+No. Branches come from the Origin as an incremental Git bundle along the chain itself. On the Origin RCynQ never pushes, creates no commits and writes no remotes, refs or settings into the repository: only the files you sent change. You push from there yourself, when you choose.
+
+### What happens if a file was changed on both sides?
+
+RCynQ shows the conflict file by file. Keep your changes, take the incoming ones (the replaced files are backed up), merge with Git, or resolve it in your own tool: VS Code, Visual Studio, JetBrains, KDiff3, Meld or any other. Nothing is written until every file is merged.
+
+### Can I send finished commits instead of edits?
+
+Yes, once the Origin allows it in its settings; it is off by default. Commits arrive as they are, with the same hashes, authors and order, and only as a fast-forward of the branch checked out on the Origin.
+
+### How are the changes protected?
+
+The manifest of a patch is signed with ECDSA P-256 together with the repository name. Each patch is accepted once and applied whole or not at all, and its paths cannot leave the working tree or reach `.git`.
+
+### Are there limits on repository size, binary files, Git LFS or submodules?
+
+No, RCynQ sets no such limits.
+
+### What do I install, and which ports must be open?
+
+RCynQ on every node and Git on the Workstation and the Origin. Keep the versions on the nodes up to date. A node accepts connections through its SSH server (port 22) or, where an SSH server is not allowed, on its own TLS port (18444 by default). A Relay always uses SSH. On Windows no administrator rights are needed, and there is a portable version.
+
+### Which systems does it run on, and what does it cost?
+
+Windows, Linux and macOS (Apple silicon and Intel), as a desktop application and as the `rcynq` command line. It is free and open source under GPL-3.0-or-later.
+
 ## Documentation
 
 - [Setup guide](Docs/En/SetupGuide.md) — from three bare computers to the first Pull.

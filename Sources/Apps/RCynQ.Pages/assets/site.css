@@ -52,8 +52,9 @@ code {
 /* Header */
 .top {
   position: sticky; top: 0; z-index: 10;
-  background: rgba(27, 29, 33, 0.86);
-  backdrop-filter: blur(10px);
+  /* Nearly opaque instead of a blur behind it: a backdrop blur over animated content costs Firefox a full redraw of the
+     header on every frame. */
+  background: rgba(27, 29, 33, 0.97);
   border-bottom: 1px solid var(--line);
 }
 .top .wrap { display: flex; align-items: center; gap: 18px; height: 60px; }
@@ -147,7 +148,7 @@ body.switching main, body.switching footer { opacity: 0.15; }
 .hero { padding: 64px 0 40px; text-align: center; position: relative; overflow: hidden; }
 .hero::before, .hero::after {
   content: ""; position: absolute; width: 760px; height: 560px; pointer-events: none; border-radius: 50%;
-  animation: breathe 8s ease-in-out infinite;
+  animation: breathe 8s ease-in-out infinite; will-change: opacity;
 }
 .hero::before { left: 50%; top: -260px; transform: translateX(-80%); background: radial-gradient(closest-side, rgba(147, 51, 234, 0.22), transparent 70%); }
 .hero::after { left: 50%; top: -200px; transform: translateX(-20%); background: radial-gradient(closest-side, rgba(37, 99, 235, 0.22), transparent 70%); animation-delay: -4s; }
@@ -200,9 +201,14 @@ body.switching main, body.switching footer { opacity: 0.15; }
   content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; transform: translateY(-50%);
   background: repeating-linear-gradient(90deg, var(--border) 0 8px, transparent 8px 14px);
 }
-.packet { position: absolute; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 3px; }
-.packet.out { left: 0; background: var(--sky); box-shadow: 0 0 14px var(--sky); animation: out 3.2s linear infinite; }
-.packet.back { right: 0; background: var(--violet-light); box-shadow: 0 0 14px var(--violet-light); border-radius: 50%; animation: back 3.2s linear infinite; animation-delay: -1.6s; }
+/* A packet is a track as wide as the wire less one dot, and the dot rides at its left edge: moving the track by its own
+   width (transform) carries the dot from end to end without laying the page out again on every frame. */
+.packet { position: absolute; top: 50%; left: 0; right: 12px; height: 12px; margin-top: -6px; will-change: transform, opacity; }
+.packet::before { content: ""; position: absolute; left: 0; top: 0; width: 12px; height: 12px; border-radius: 3px; }
+.packet.out { animation: out 3.2s linear infinite; }
+.packet.out::before { background: var(--sky); box-shadow: 0 0 14px var(--sky); }
+.packet.back { animation: back 3.2s linear infinite; animation-delay: -1.6s; }
+.packet.back::before { background: var(--violet-light); box-shadow: 0 0 14px var(--violet-light); border-radius: 50%; }
 .packet.late { animation-delay: -0.9s; }
 .packet.back.late { animation-delay: -2.5s; }
 .legend {
@@ -271,7 +277,7 @@ section.alt .steps li { background: var(--bg); }
 .hop-line::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--border); }
 .hop-line i {
   position: absolute; left: 50%; top: 0; width: 10px; height: 10px; margin-left: -4px; border-radius: 3px;
-  background: var(--sky); box-shadow: 0 0 12px var(--sky); animation: down 1.8s linear infinite;
+  background: var(--sky); box-shadow: 0 0 12px var(--sky); animation: down 1.8s linear infinite; will-change: transform, opacity;
 }
 .hop-line:nth-of-type(4) i { animation-delay: -0.6s; }
 .hop-line:nth-of-type(6) i { animation-delay: -1.2s; }
@@ -331,9 +337,10 @@ footer .btn.video::before {
 @keyframes glint { 0%, 30% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 @keyframes sheen { 0%, 30% { background-position: 100% 0, 0 0; } 100% { background-position: 0 0, 0 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
-@keyframes out { from { left: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { left: calc(100% - 12px); opacity: 0; } }
-@keyframes back { from { right: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { right: calc(100% - 12px); opacity: 0; } }
-@keyframes down { from { top: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { top: calc(100% - 10px); opacity: 0; } }
+@keyframes out { from { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
+@keyframes back { from { transform: translateX(100%); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateX(0); opacity: 0; } }
+/* The line between two hops is 34px high and the dot 10px: it travels 24px. */
+@keyframes down { from { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { transform: translateY(24px); opacity: 0; } }
 @keyframes menu { from { opacity: 0; transform: translateY(-6px) scale(0.97); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 900px) {
@@ -357,6 +364,45 @@ footer .btn.video::before {
 @media (max-width: 420px) {
   .checks code.route { white-space: normal; }
 }
+/* Comparison with the alternatives: a table that scrolls sideways on a narrow screen; the row of the project itself is
+   tinted. */
+.compare-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+.compare { width: 100%; min-width: 780px; border-collapse: collapse; font-size: 15px; line-height: 1.5; }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.compare thead th {
+  font: 600 12px/1.4 var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+  background: var(--panel);
+}
+.compare tbody th { font-weight: 700; white-space: nowrap; color: var(--text); }
+.compare td { color: var(--muted); }
+.compare tbody tr:last-child th, .compare tbody tr:last-child td { border-bottom: none; }
+.compare tr.self th, .compare tr.self td { background: var(--violet-tint); color: var(--text); }
+.compare tr.self th { color: var(--violet-light); }
+.compare-note { margin: 18px 0 0; max-width: 800px; color: var(--muted); font-size: 15px; }
+
+/* Questions and answers: each opens on its own; the answer is in the page for search engines even while it is closed. */
+.faq { display: grid; gap: 10px; max-width: 860px; margin-top: 28px; }
+.qa { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+section.alt .qa { background: var(--bg); }
+.qa summary {
+  position: relative; cursor: pointer; list-style: none; padding: 17px 52px 17px 20px;
+  font-weight: 600; font-size: 17px; line-height: 1.4;
+}
+.qa summary::-webkit-details-marker { display: none; }
+.qa summary::after {
+  content: ""; position: absolute; right: 22px; top: 50%; width: 8px; height: 8px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg); transition: transform 0.2s;
+}
+.qa[open] summary::after { transform: translateY(-25%) rotate(-135deg); }
+.qa summary:hover { color: var(--violet-light); }
+.qa summary:focus-visible { outline: 2px solid var(--violet-light); outline-offset: 2px; border-radius: 12px; }
+.qa p { margin: 0; padding: 0 20px 18px; color: var(--muted); line-height: 1.6; max-width: 760px; }
+@media (max-width: 600px) {
+  .qa summary { font-size: 16px; padding: 15px 46px 15px 16px; }
+  .qa p { padding: 0 16px 16px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .js .steps li { opacity: 1; transform: none; }

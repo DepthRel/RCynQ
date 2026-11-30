@@ -1,7 +1,7 @@
 // Makes the published project page readable by search engines in every language: a page of its own for each language
 // of the tables in assets/site.js (<language>/index.html, the English page stays at the root), the links between the
 // languages (hreflang), the canonical address of each page, the description of the application for machines
-// (JSON-LD) in each language, sitemap.xml and robots.txt. A language page also carries the English texts as data, so
+// (JSON-LD) in each language, its questions and answers (FAQPage), sitemap.xml and robots.txt. A language page also carries the English texts as data, so
 // the page can still switch languages in place.
 //
 //   node build-pages.mjs <the page folder> <the published folder> <the address of the site> [--disallow <path>]...
@@ -121,6 +121,28 @@ function englishBlock(table, eol) {
   return '  <script type="application/json" id="page-english">' + JSON.stringify(table).replace(/</g, '\\u003c') + '</script>' + eol;
 }
 
+// The questions and answers of the page (faq.<n>.q and faq.<n>.a) as a FAQPage for search engines and assistants, in
+// the language of the page; none on the page, no block.
+function faqBlock(table, language, eol) {
+  const items = [];
+  for (let n = 1; table['faq.' + n + '.q'] !== undefined; n++) {
+    items.push({
+      '@type': 'Question',
+      name: plain(table['faq.' + n + '.q']),
+      acceptedAnswer: { '@type': 'Answer', text: plain(table['faq.' + n + '.a'] || '') }
+    });
+  }
+  if (!items.length) { return ''; }
+  const data = { '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: language, mainEntity: items };
+  const body = JSON.stringify(data, null, 2).replace(/</g, '\\u003c').split('\n').map((line) => '  ' + line).join(eol);
+  return '  <script type="application/ld+json">' + eol + body + eol + '  </script>' + eol;
+}
+
+// A text of a table without its markup, for the description of the page to machines.
+function plain(html) {
+  return String(html).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+}
+
 // A text in an attribute: the tables hold HTML, so only the quote and the angle brackets need care.
 function escapeAttribute(text) {
   return String(text).replace(/<[^>]*>/g, '').replace(/&(?![a-zA-Z#0-9]+;)/g, '&amp;').replace(/"/g, '&quot;');
@@ -210,6 +232,7 @@ pages.forEach((page) => {
   let html;
   if (page.language === 'en') {
     html = writeHead(source, page, pages, options.site, english, version);
+    html = html.replace(/<\/head>/, faqBlock(englishTable, 'en', html.includes('\r\n') ? '\r\n' : '\n') + '</head>');
     writeFileSync(join(options.target, 'index.html'), html);
   } else {
     const table = texts[page.language];
@@ -218,7 +241,7 @@ pages.forEach((page) => {
     html = html.replace(/\/blob\/main\/Docs\/En\//g, '/blob/main/Docs/' + folder + '/');
     html = writeHead(moveDown(html), page, pages, options.site, table, version);
     const eol = html.includes('\r\n') ? '\r\n' : '\n';
-    html = html.replace(/<\/head>/, englishBlock(englishTable, eol) + '</head>');
+    html = html.replace(/<\/head>/, faqBlock(table, page.language, eol) + englishBlock(englishTable, eol) + '</head>');
     mkdirSync(join(options.target, page.language), { recursive: true });
     writeFileSync(join(options.target, page.language, 'index.html'), html);
   }
