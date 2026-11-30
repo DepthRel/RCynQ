@@ -5,6 +5,7 @@ using RCynQ.Core.Enums;
 using RCynQ.Core.Events;
 using RCynQ.UI.Services.Api;
 using RCynQ.UI.Services.Dialogs;
+using RCynQ.UI.ViewModels.Dialogs;
 using RCynQ.UI.ViewModels.Repositories;
 
 namespace RCynQ.UI.Tests.ViewModels;
@@ -74,7 +75,7 @@ public sealed class RepositoriesViewModelTests
         _api.GetRepositoriesAsync(true, Arg.Any<CancellationToken>()).Returns(Workstation("app"));
         _api.AddRepositoryAsync("tools", suggested, Arg.Any<CancellationToken>()).Returns(Workstation("app", toolsFolder: suggested, offered: false));
         _api.ActivateRepositoryAsync("tools", Arg.Any<CancellationToken>()).Returns(Workstation("tools", toolsFolder: suggested, offered: false));
-        _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Is<string>(text => text.Contains(suggested))).Returns(true);
+        _dialogs.ShowDownloadRepositoryDialogAsync(Arg.Is<DownloadRepositoryDialogViewModel>(dialog => dialog.Folder == suggested)).Returns(true);
         var repositories = Create(NodeRole.Workstation);
         await repositories.LoadAsync();
         var switched = new List<bool>();
@@ -95,25 +96,74 @@ public sealed class RepositoriesViewModelTests
     }
 
     /// <summary>
-    /// Verifies that declining the suggested folder opens the folder picker, and that giving no folder switches nothing
-    /// and puts the selection back.
+    /// Verifies that cancelling the download dialog gives the switch up at once: no folder picker, nothing added or
+    /// switched, and the selection back on the current repository.
     /// </summary>
     /// <returns>A task representing the test.</returns>
     [Fact]
-    public async Task Declining_Every_Folder_Switches_Nothing()
+    public async Task Cancelling_The_Download_Switches_Nothing()
     {
         _api.GetRepositoriesAsync(true, Arg.Any<CancellationToken>()).Returns(Workstation("app"));
-        _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
-        _dialogs.PickFolderAsync(Arg.Any<string>()).Returns((string?)null);
+        _dialogs.ShowDownloadRepositoryDialogAsync(Arg.Any<DownloadRepositoryDialogViewModel>()).Returns(false);
         var repositories = Create(NodeRole.Workstation);
         await repositories.LoadAsync();
 
         await repositories.SwitchCommand.ExecuteAsync(repositories.Items[1]);
 
-        await _dialogs.Received(1).PickFolderAsync(Arg.Any<string>());
+        await _dialogs.DidNotReceiveWithAnyArgs().PickFolderAsync(default!);
         repositories.Selected!.Name.Should().Be("app");
         await _api.DidNotReceiveWithAnyArgs().AddRepositoryAsync(default!, default!);
         await _api.DidNotReceiveWithAnyArgs().ActivateRepositoryAsync(default!);
+    }
+
+    /// <summary>
+    /// Verifies that another folder picked from the download dialog is where the repository goes.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task Another_Folder_From_The_Dialog_Is_Used()
+    {
+        const string OTHER = "/work/elsewhere/tools";
+        _api.GetRepositoriesAsync(true, Arg.Any<CancellationToken>()).Returns(Workstation("app"));
+        _api.AddRepositoryAsync("tools", OTHER, Arg.Any<CancellationToken>()).Returns(Workstation("app", toolsFolder: OTHER, offered: false));
+        _api.ActivateRepositoryAsync("tools", Arg.Any<CancellationToken>()).Returns(Workstation("tools", toolsFolder: OTHER, offered: false));
+        _dialogs.PickFolderAsync(Arg.Any<string>()).Returns(OTHER);
+
+        // The dialog of the tests picks another folder and downloads, as the user would.
+        _dialogs.ShowDownloadRepositoryDialogAsync(Arg.Any<DownloadRepositoryDialogViewModel>()).Returns(async call =>
+        {
+            await call.Arg<DownloadRepositoryDialogViewModel>().ChangeFolderCommand.ExecuteAsync(null);
+            return true;
+        });
+        var repositories = Create(NodeRole.Workstation);
+        await repositories.LoadAsync();
+
+        await repositories.SwitchCommand.ExecuteAsync(repositories.Items[1]);
+
+        await _api.Received(1).AddRepositoryAsync("tools", OTHER, Arg.Any<CancellationToken>());
+        repositories.ActiveName.Should().Be("tools");
+    }
+
+    /// <summary>
+    /// Verifies that giving the folder picker up keeps the dialog open with the folder it had, and that Cancel closes it
+    /// unconfirmed.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task Giving_Up_On_The_Picker_Keeps_The_Suggested_Folder()
+    {
+        var closed = new List<bool>();
+        var dialog = new DownloadRepositoryDialogViewModel(TestTexts.English, "tools", "/work/tools", () => Task.FromResult<string?>(null));
+        dialog.CloseRequested += (_, confirmed) => closed.Add(confirmed);
+
+        await dialog.ChangeFolderCommand.ExecuteAsync(null);
+
+        closed.Should().BeEmpty();
+        dialog.Folder.Should().Be("/work/tools");
+
+        dialog.CancelCommand.Execute(null);
+
+        closed.Should().Equal(false);
     }
 
     /// <summary>

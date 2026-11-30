@@ -87,6 +87,13 @@ public sealed class AvaloniaDialogService : IDialogService
     }
 
     /// <inheritdoc />
+    public Task<bool> ShowDownloadRepositoryDialogAsync(DownloadRepositoryDialogViewModel dialog)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        return ShowAsync(new DownloadRepositoryDialog { DataContext = dialog });
+    }
+
+    /// <inheritdoc />
     public Task<bool> ShowAddNodeDialogAsync(AddNodeDialogViewModel dialog)
     {
         ArgumentNullException.ThrowIfNull(dialog);
@@ -139,7 +146,8 @@ public sealed class AvaloniaDialogService : IDialogService
     /// <inheritdoc />
     public async Task<string?> PickFolderAsync(string title)
     {
-        if (_owner() is not { } owner)
+        // The picker sits on top of the dialog that asked for it, if one is open.
+        if (TopWindow() is not { } owner)
         {
             return null;
         }

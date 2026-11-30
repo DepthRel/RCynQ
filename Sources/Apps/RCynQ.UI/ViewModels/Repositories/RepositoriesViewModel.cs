@@ -8,6 +8,7 @@ using RCynQ.Core.Events;
 using RCynQ.Localization;
 using RCynQ.UI.Services.Api;
 using RCynQ.UI.Services.Dialogs;
+using RCynQ.UI.ViewModels.Dialogs;
 
 namespace RCynQ.UI.ViewModels.Repositories;
 
@@ -334,25 +335,31 @@ public sealed partial class RepositoriesViewModel : ObservableObject
     private Task ReloadAsync() => LoadAsync();
 
     /// <summary>
-    /// Asks where a Workstation should keep a repository, suggesting a folder next to the current working copy.
+    /// Asks where a Workstation should keep a repository, suggesting a folder next to the current working copy; another
+    /// folder is picked from that dialog, and Cancel gives the switch up. Without a working copy to put it next to, the
+    /// folder picker is the only question.
     /// </summary>
     /// <param name="name">The repository name.</param>
-    /// <returns>The folder, or <see langword="null"/> when the user gave none.</returns>
+    /// <returns>The folder, or <see langword="null"/> when the user gave the switch up.</returns>
     private async Task<string?> ChooseFolderAsync(string name)
     {
         var current = Items.FirstOrDefault(item => item.IsActive)?.Repository.Path;
         var parent = string.IsNullOrEmpty(current) ? null : Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(current));
-        if (!string.IsNullOrEmpty(parent))
+        if (string.IsNullOrEmpty(parent))
         {
-            var suggested = Path.Combine(parent, name);
-            if (await _dialogs.ConfirmAsync(_localizer.Format("Repos.DownloadTitle", name), _localizer.Format("Repos.DownloadConfirm", name, suggested)))
-            {
-                return suggested;
-            }
+            return await PickFolderAsync(name);
         }
 
-        return await _dialogs.PickFolderAsync(_localizer.Format("Repos.PickFolder", name));
+        var dialog = new DownloadRepositoryDialogViewModel(_localizer, name, Path.Combine(parent, name), () => PickFolderAsync(name));
+        return await _dialogs.ShowDownloadRepositoryDialogAsync(dialog) ? dialog.Folder : null;
     }
+
+    /// <summary>
+    /// Opens the folder picker for a repository.
+    /// </summary>
+    /// <param name="name">The repository name.</param>
+    /// <returns>The folder, or <see langword="null"/> when the user gave the picker up.</returns>
+    private Task<string?> PickFolderAsync(string name) => _dialogs.PickFolderAsync(_localizer.Format("Repos.PickFolder", name));
 
     /// <summary>
     /// Shows the repositories the service answered with.

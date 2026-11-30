@@ -154,12 +154,13 @@ public sealed partial class BranchViewModel : PageViewModelBase
     /// <summary>
     /// Applies the branches the working tree can be switched to.
     /// </summary>
-    /// <param name="branches">The branches, as the service listed them.</param>
+    /// <param name="branches">The branches, as the service listed them; the current one goes first, the rest keep their order.</param>
     public void ApplyBranches(GitSwitchBranchesResponse branches)
     {
         ArgumentNullException.ThrowIfNull(branches);
         _switchBranches = branches.Branches
             .Select(branch => new SwitchBranchItemViewModel(Localizer, branch, branch.Name == branches.Current))
+            .OrderByDescending(item => item.IsCurrent)
             .ToArray();
         OriginHead = branches.OriginHead;
         OnPropertyChanged(nameof(CanSwitch));
@@ -353,7 +354,8 @@ public sealed partial class BranchViewModel : PageViewModelBase
     }
 
     /// <summary>
-    /// Shows the branches whose names contain the search text and whose state passes the status filter.
+    /// Shows the branches whose names contain the search text and whose state passes the status filter. The current
+    /// branch, first in the list, is set apart by a line when other branches follow it.
     /// </summary>
     private void FilterBranches()
     {
@@ -361,6 +363,11 @@ public sealed partial class BranchViewModel : PageViewModelBase
         foreach (var branch in _switchBranches.Where(branch => branch.Matches(BranchFilter) && StatusFilter.Matches(branch)))
         {
             FilteredBranches.Add(branch);
+        }
+
+        foreach (var branch in _switchBranches)
+        {
+            branch.IsSeparated = branch.IsCurrent && FilteredBranches.Count > 1 && FilteredBranches[0] == branch;
         }
 
         OnPropertyChanged(nameof(HasNoFilteredBranches));

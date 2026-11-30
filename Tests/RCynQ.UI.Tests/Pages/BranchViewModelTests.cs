@@ -82,7 +82,7 @@ public sealed class BranchViewModelTests
         await branch.EnsureLoadedAsync();
 
         branch.CanSwitch.Should().BeTrue();
-        branch.FilteredBranches.Select(item => item.Name).Should().Equal("experiment", "feature/login", "main");
+        branch.FilteredBranches.Select(item => item.Name).Should().Equal("main", "experiment", "feature/login");
         branch.FilteredBranches.Single(item => item.Name == "main").IsCurrent.Should().BeTrue();
         branch.FilteredBranches.Single(item => item.Name == "feature/login").IsNotPulled.Should().BeTrue();
         branch.FilteredBranches.Single(item => item.Name == "experiment").StatusText.Should().Be(TestTexts.Russian.Get("Branch.Status.LocalOnly"));
@@ -96,6 +96,30 @@ public sealed class BranchViewModelTests
         branch.BranchFilter = "nothing like it";
 
         branch.HasNoFilteredBranches.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// Verifies that the current branch comes first even when its name sorts later, carries its mark apart from the
+    /// status, and is set apart by a line only while other branches follow it.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task The_Current_Branch_Comes_First_And_Is_Set_Apart()
+    {
+        var branch = CreateWorkstationPage();
+        await branch.EnsureLoadedAsync();
+        var main = Item(branch, "main");
+
+        main.CurrentText.Should().Be(TestTexts.Russian.Get("Branch.Status.Current"));
+        main.StatusText.Should().Be(TestTexts.Russian.Get("Branch.Status.Pulled"));
+        main.ToolTipText.Should().Be($"{TestTexts.Russian.Get("Branch.Status.Current")} · {TestTexts.Russian.Get("Branch.Status.Pulled")}");
+        main.IsSeparated.Should().BeTrue();
+        branch.FilteredBranches.Where(item => item != main).Should().OnlyContain(item => !item.IsSeparated && item.CurrentText.Length == 0);
+
+        branch.BranchFilter = "ma";
+
+        branch.FilteredBranches.Should().Equal(main);
+        main.IsSeparated.Should().BeFalse("no branch follows the current one");
     }
 
     /// <summary>

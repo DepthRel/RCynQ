@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using RCynQ.Core.Enums;
 using RCynQ.Core.State;
 using RCynQ.Localization;
@@ -7,8 +8,12 @@ namespace RCynQ.UI.ViewModels.Items;
 /// <summary>
 /// A row of the branch switcher on the Branches tab: a branch and how it stands to the branches of the Origin.
 /// </summary>
-public sealed class SwitchBranchItemViewModel
+public sealed partial class SwitchBranchItemViewModel : ObservableObject
 {
+    /// <summary>Whether a line under the row sets it apart from the rows after it.</summary>
+    [ObservableProperty]
+    private bool _isSeparated;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SwitchBranchItemViewModel"/> class.
     /// </summary>
@@ -36,12 +41,9 @@ public sealed class SwitchBranchItemViewModel
             parts.Add(localizer.Format("Branch.Status.AheadBehind", branch.Ahead, branch.Behind));
         }
 
-        if (isCurrent)
-        {
-            parts.Insert(0, localizer.Get("Branch.Status.Current"));
-        }
-
         StatusText = string.Join(" · ", parts);
+        CurrentText = isCurrent ? localizer.Get("Branch.Status.Current") : string.Empty;
+        ToolTipText = isCurrent ? $"{CurrentText} · {StatusText}" : StatusText;
     }
 
     /// <summary>Gets the branch name.</summary>
@@ -55,6 +57,12 @@ public sealed class SwitchBranchItemViewModel
 
     /// <summary>Gets the status in words, so the colour never carries the meaning alone.</summary>
     public string StatusText { get; }
+
+    /// <summary>Gets the mark of the current branch, shown apart from the status; empty for the other branches.</summary>
+    public string CurrentText { get; }
+
+    /// <summary>Gets the whole status of the row in words, the mark of the current branch included.</summary>
+    public string ToolTipText { get; }
 
     /// <summary>Gets a value indicating whether the branch is here and on the Origin.</summary>
     public bool IsPulled => Status == BranchSyncStatus.Pulled;

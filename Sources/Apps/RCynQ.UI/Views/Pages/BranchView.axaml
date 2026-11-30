@@ -22,6 +22,22 @@
     <Style Selector="TextBlock.branch-current">
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <!-- The rows keep their height in their template, so the line under the current branch spans the whole row. -->
+    <Style Selector="ListBox#BranchList ListBoxItem">
+      <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <!-- The mark of the current branch: the violet of the logo, apart from the colours of the states. -->
+    <Style Selector="Border.current-badge">
+      <Setter Property="Background" Value="{StaticResource BrandVioletSubtleBrush}" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.current-badge TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource BrandVioletBrush}" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
   </UserControl.Styles>
   <ScrollViewer>
     <StackPanel Margin="28,22,28,28" Spacing="18">
@@ -103,16 +119,23 @@
                                Tapped="OnBranchTapped" IsVisible="{Binding !HasNoFilteredBranches}">
                         <ListBox.ItemTemplate>
                           <DataTemplate x:DataType="items:SwitchBranchItemViewModel">
-                            <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding StatusText}">
-                              <TextBlock Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                         Classes.branch-pulled="{Binding IsPulled}"
-                                         Classes.branch-not-pulled="{Binding IsNotPulled}"
-                                         Classes.branch-local-only="{Binding IsLocalOnly}"
-                                         Classes.branch-current="{Binding IsCurrent}" />
-                              <TextBlock Grid.Column="1" Margin="12,0,0,0" FontSize="12" Text="{Binding StatusText}" VerticalAlignment="Center"
-                                         Classes.branch-pulled="{Binding IsPulled}"
-                                         Classes.branch-not-pulled="{Binding IsNotPulled}"
-                                         Classes.branch-local-only="{Binding IsLocalOnly}" />
+                            <Grid RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding ToolTipText}">
+                              <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,9,0,10">
+                                <TextBlock Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           Classes.branch-pulled="{Binding IsPulled}"
+                                           Classes.branch-not-pulled="{Binding IsNotPulled}"
+                                           Classes.branch-local-only="{Binding IsLocalOnly}"
+                                           Classes.branch-current="{Binding IsCurrent}" />
+                                <Border Grid.Column="1" Classes="current-badge" Margin="12,0,0,0" IsVisible="{Binding IsCurrent}">
+                                  <TextBlock Text="{Binding CurrentText}" />
+                                </Border>
+                                <TextBlock Grid.Column="2" Margin="8,0,0,0" FontSize="12" Text="{Binding StatusText}" VerticalAlignment="Center"
+                                           Classes.branch-pulled="{Binding IsPulled}"
+                                           Classes.branch-not-pulled="{Binding IsNotPulled}"
+                                           Classes.branch-local-only="{Binding IsLocalOnly}" />
+                              </Grid>
+                              <!-- Sets the current branch apart from the branches to switch to; reaches the edges of the row. -->
+                              <Border Grid.Row="1" Height="1" Margin="-12,0" Background="{StaticResource BorderBrush}" IsVisible="{Binding IsSeparated}" />
                             </Grid>
                           </DataTemplate>
                         </ListBox.ItemTemplate>

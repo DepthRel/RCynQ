@@ -67,6 +67,13 @@ public interface IDialogService
     Task<bool> ShowRestoreChangesDialogAsync(RestoreChangesDialogViewModel dialog);
 
     /// <summary>
+    /// Asks where to download a repository the Workstation does not keep yet.
+    /// </summary>
+    /// <param name="dialog">The dialog view model; its folder is the answer.</param>
+    /// <returns><see langword="true"/> when the user downloads it; <see langword="false"/> when the switch is given up.</returns>
+    Task<bool> ShowDownloadRepositoryDialogAsync(DownloadRepositoryDialogViewModel dialog);
+
+    /// <summary>
     /// Shows the dialog that adds a chain node.
     /// </summary>
     /// <param name="dialog">The dialog view model.</param>

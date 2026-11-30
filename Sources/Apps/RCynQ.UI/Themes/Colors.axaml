@@ -57,6 +57,7 @@
   <!-- The colours of the logo (Assets/rcynq.svg): the blue bar, the violet ring and their mix. -->
   <SolidColorBrush x:Key="BrandBlueBrush" Color="#60A5FA" />
   <SolidColorBrush x:Key="BrandVioletBrush" Color="#C084FC" />
+  <SolidColorBrush x:Key="BrandVioletSubtleBrush" Color="#C084FC" Opacity="0.14" />
   <SolidColorBrush x:Key="BrandMixBrush" Color="#9094FB" />
 
   <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, JetBrains Mono, DejaVu Sans Mono, Menlo, monospace</FontFamily>

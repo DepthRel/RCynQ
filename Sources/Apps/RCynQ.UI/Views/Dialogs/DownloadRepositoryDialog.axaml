@@ -1,0 +1,42 @@
+<dialogs:DialogWindow xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:loc="using:RCynQ.UI.Localization"
+                     xmlns:dialogs="using:RCynQ.UI.Views.Dialogs"
+                     xmlns:vm="using:RCynQ.UI.ViewModels.Dialogs"
+                     xmlns:controls="using:RCynQ.UI.Controls"
+                     x:Class="RCynQ.UI.Views.Dialogs.DownloadRepositoryDialog"
+                     x:DataType="vm:DownloadRepositoryDialogViewModel"
+                     Title="{Binding TitleText}"
+                     Width="560" SizeToContent="Height" CanResize="False"
+                     WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="22" Spacing="14">
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <controls:IconView IconKey="Icon.Download" Width="22" Height="22" Foreground="{StaticResource AccentBrush}" />
+      <TextBlock Classes="page-title" Text="{Binding TitleText}" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding HintText}" />
+
+    <!-- The folder, with a quiet button inside its card to pick another one: the row of answers stays Cancel and Download. -->
+    <Border Classes="card" Padding="10,4,4,4">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBlock Classes="mono" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Folder}" />
+        <Button Grid.Column="1" Classes="icon" VerticalAlignment="Center" Command="{Binding ChangeFolderCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <controls:IconView Classes="small" IconKey="Icon.Folder" />
+            <TextBlock Text="{loc:Loc Repos.Download.Change}" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Classes="outline" Content="{loc:Loc Common.Cancel}" IsCancel="True" Command="{Binding CancelCommand}" />
+      <Button Classes="accent" IsDefault="True" Command="{Binding DownloadCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <controls:IconView Classes="small" IconKey="Icon.Download" />
+          <TextBlock Text="{loc:Loc Repos.Download.Confirm}" />
+        </StackPanel>
+      </Button>
+    </StackPanel>
+  </StackPanel>
+</dialogs:DialogWindow>
