@@ -9,6 +9,7 @@
   var texts = {
     de: {
       'page.title': 'RCynQ: Remote Code Synchronization, Quick',
+      'page.description': 'RCynQ bringt nicht committeten Code auf einen entfernten Rechner und holt dessen Branches zurück, ohne Commits und Pushes: direkt oder über Relay-Knoten, die nur verschlüsselten Verkehr durchlassen.',
       'nav.language': 'Sprache',
       'nav.why': 'Vorteile von RCynQ',
       'nav.download': 'Herunterladen',
@@ -102,6 +103,7 @@
     },
     es: {
       'page.title': 'RCynQ: Remote Code Synchronization, Quick',
+      'page.description': 'RCynQ lleva el código sin commit a un equipo remoto y trae de vuelta sus ramas, sin commits ni pushes: directamente o a través de nodos Relay que solo dejan pasar tráfico cifrado.',
       'nav.language': 'Idioma',
       'nav.why': 'Ventajas de RCynQ',
       'nav.download': 'Descargar',
@@ -195,6 +197,7 @@
     },
     fr: {
       'page.title': 'RCynQ : Remote Code Synchronization, Quick',
+      'page.description': 'RCynQ livre le code non commité à un ordinateur distant et en rapporte les branches, sans commit ni push : directement ou par des nœuds Relay qui ne laissent passer que du trafic chiffré.',
       'nav.language': 'Langue',
       'nav.why': 'Atouts de RCynQ',
       'nav.download': 'Télécharger',
@@ -288,6 +291,7 @@
     },
     pt: {
       'page.title': 'RCynQ: Remote Code Synchronization, Quick',
+      'page.description': 'O RCynQ entrega código sem commit a um computador remoto e traz de volta os ramos dele, sem commits nem pushes: diretamente ou através de nós Relay que só deixam passar tráfego cifrado.',
       'nav.language': 'Idioma',
       'nav.why': 'Vantagens do RCynQ',
       'nav.download': 'Transferir',
@@ -381,6 +385,7 @@
     },
     ru: {
       'page.title': 'RCynQ: Remote Code Synchronization, Quick',
+      'page.description': 'RCynQ доставляет незакоммиченный код на удалённый компьютер и приносит обратно его ветки, без коммитов и пушей: напрямую или через узлы Relay, которые пропускают только зашифрованный трафик.',
       'nav.language': 'Язык',
       'nav.why': 'Преимущества RCynQ',
       'nav.download': 'Скачать',
@@ -534,7 +539,11 @@
     }
   }
 
+  // The page of each language lies in a folder of its own, made by Scripts/Pages/build-pages.mjs when the page is
+  // published; the English one is the root. data-root of the language picker says how far the root is.
   var picker = document.querySelector('.lang');
+  var root = (picker && picker.getAttribute('data-root')) || '';
+  var pageLanguage = document.documentElement.lang || 'en';
   var showPicker = picker && languages ? languages.mountPicker(picker, switchTo) : function () { };
 
   function apply(next) {
@@ -551,24 +560,32 @@
     showDownloads();
   }
 
-  // A chosen language fades the page out and back in, so the switch reads as one change rather than a flicker.
+  // A chosen language opens its own page; the page fades out first, so the switch reads as one change rather than a
+  // flicker. Coming back to this page from the history shows it whole again.
   function switchTo(next) {
-    var body = document.body;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      apply(next);
+    if (next === language) {
       return;
     }
-    body.classList.add('switching');
-    window.setTimeout(function () {
-      apply(next);
-      body.classList.remove('switching');
-    }, 160);
+    var address = root + (next === 'en' ? '' : next + '/') + window.location.hash;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.location.href = address;
+      return;
+    }
+    document.body.classList.add('switching');
+    window.setTimeout(function () { window.location.href = address; }, 160);
   }
+  window.addEventListener('pageshow', function () { document.body.classList.remove('switching'); });
 
-  apply(languages ? languages.detect() : 'en');
+  // The root page speaks English; a visitor whose language (chosen before, otherwise the one of the browser) has a
+  // page of its own is taken there. A language page reached by its own address stays as it is.
+  var wanted = languages ? languages.detect() : 'en';
+  if (pageLanguage === 'en' && wanted !== 'en' && texts[wanted]) {
+    window.location.replace(root + wanted + '/' + window.location.hash);
+  }
+  apply(texts[pageLanguage] ? pageLanguage : 'en');
 
   // The latest release: the download buttons lead straight to its files.
-  fetch('updates.json', { cache: 'no-cache' })
+  fetch(root + 'updates.json', { cache: 'no-cache' })
     .then(function (response) { return response.ok ? response.json() : null; })
     .then(function (json) { if (json && typeof json === 'object') { release = json; showDownloads(); } })
     .catch(function () { /* the buttons keep leading to the releases page */ });

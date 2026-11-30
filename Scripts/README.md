@@ -69,6 +69,12 @@ The `README.txt` of every package comes from templates, one per language: `App/N
 tagged `[win]`, `[linux]`, `[macos]` or `[unix]` (Linux and macOS) goes only into the packages of that system.
 A new language is one more template.
 
+## Pages — the published project page
+
+| Script | Runs on | Makes |
+|---|---|---|
+| `Pages/build-pages.mjs` | Node (the **Pages** workflow, or by hand) | the page of every language next to the copy of `Sources/Apps/RCynQ.Pages`, `sitemap.xml` and `robots.txt`; see `Sources/Apps/RCynQ.Pages/README.md` |
+
 ## Shared — helpers of the other scripts
 
 | Script | Used by |

@@ -10,6 +10,7 @@ around the main idea of RCynQ: code reaches a remote machine without a commit, d
 | `index.html`, `assets/site.css`, `assets/site.js` | The page: what RCynQ is, how the chain Workstation → Relay → Origin works, why Relays, what it is good at, the first steps and the downloads. |
 | `assets/languages.js`, `assets/flags/*.svg` | The languages of the page (English, German, Spanish, French, Portuguese, Russian), the language picker with flags and the links to the documentation in the chosen language. |
 | `assets/rcynq.svg` | The logo, the same as `Sources/Apps/RCynQ.UI/Assets/rcynq.svg`. |
+| `assets/og.png` | The picture of a shared link (Open Graph, 1200×630): drawn, with no screenshot or person in it. |
 | `updates.json` | The latest release. The "Download" buttons read it; without it they lead to the releases page. |
 
 ## First publication
@@ -58,8 +59,18 @@ around the main idea of RCynQ: code reaches a remote machine without a commit, d
   Español, Français, Português, Русский) are tables in `assets/site.js`. A table must have every `data-t` key the
   English page has. Without scripts the language picker is hidden.
 - The language is chosen like in the application: the one the visitor picked before (kept in `localStorage`),
-  otherwise the first language of the browser the page speaks, otherwise English.
-- The documentation links in the footer lead to the documents in the chosen language by the `docs` table of
+  otherwise the first language of the browser the page speaks, otherwise English. The root page takes such a visitor
+  to the page of the language; a language page reached by its own address stays as it is, and the picker opens the
+  page of the chosen language.
+- Each language has a page of its own for search engines: `Scripts/Pages/build-pages.mjs` makes `<code>/index.html`
+  from the tables when the page is published (the English page stays at the root), with the links between the
+  languages (`hreflang`), the canonical address, `sitemap.xml` and `robots.txt`. The title and the description of a
+  language page are its `page.title` and `page.description`; the English ones are the `<title>` and the description
+  meta tag of the HTML.
+- The description of the application for search engines and assistants is the JSON-LD block in the head
+  (`SoftwareApplication`); the published pages get its description in their language, their address and the version
+  of `updates.json`. It changes with what the application is: platforms, license, links.
+- The documentation links in the footer lead to the documents in the language of the page by the `docs` table of
   `assets/languages.js`.
 - The "Benefits of RCynQ" section stays three cards by three: a new feature takes the place of a card or joins one, and carries
   the "New!" mark (`<span class="new" data-t="why.new">`) until the next features replace it.
@@ -68,5 +79,15 @@ around the main idea of RCynQ: code reaches a remote machine without a commit, d
 
 ## Look at it locally
 
-Any static server in this folder, for example `npx http-server . -p 8765`, then <http://127.0.0.1:8765/>. Opening
-`index.html` as a file does not work: the security policy of the page allows only its own site.
+The language pages exist only once they are made, so build the site the way the workflow does and serve that:
+
+```powershell
+Remove-Item -Recurse -Force artifacts/pages -ErrorAction Ignore
+Copy-Item -Recurse Sources/Apps/RCynQ.Pages artifacts/pages
+node Scripts/Pages/build-pages.mjs Sources/Apps/RCynQ.Pages artifacts/pages https://rcynq.github.io/
+npx http-server artifacts/pages -p 8765
+```
+
+then <http://127.0.0.1:8765/>. Serving this folder itself shows the English page, and a browser in another language
+is sent to a page that is not there. Opening `index.html` as a file does not work: the security policy of the page
+allows only its own site.

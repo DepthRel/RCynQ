@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'Sources/Apps/RCynQ.Pages/**'
+      - 'Scripts/Pages/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -48,6 +49,9 @@ jobs:
         run: |
           rsync -a --delete --exclude .git --exclude README.md Sources/Apps/RCynQ.Pages/ site/
           touch site/.nojekyll
+      # The page of every language, sitemap.xml and robots.txt (Scripts/Pages/build-pages.mjs, plain Node of the runner).
+      - name: Make the language pages
+        run: node Scripts/Pages/build-pages.mjs Sources/Apps/RCynQ.Pages site https://rcynq.github.io/
       - name: Push the page
         working-directory: site
         run: |
